@@ -2137,7 +2137,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v107';
+const APP_VERSION = 'v108';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -2850,6 +2850,17 @@ function targetSummary(entry, ex, unit){
   }).filter(Boolean);
   return sets.length+' goal set'+(sets.length!==1?'s':'')+(parts.length?' \u00b7 '+parts.join(' \u00b7 '):'');
 }
+function setLine(s, ex, unit){
+  if(!s) return '';
+  const fields=TRACK[trackOf(ex)].fields;
+  const parts=fields.map(f=>{
+    const v=(s[f]!==undefined&&s[f]!==null&&s[f]!=='') ? s[f] : s[targetKey(f)];
+    if(v===undefined||v===null||v==='') return null;
+    const label=f==='weight'?unit:f==='reps'?'reps':f==='time'?'min':distLabelFor(ex,unit);
+    return v+' '+label;
+  }).filter(Boolean);
+  return parts.join(' \u00d7 ');
+}
 function routineExportText(routine, exById, unit){
   const days=asArray(routine.days);
   let out='IRONLOG ROUTINE — '+(routine.name||'Routine')+'\n';
@@ -3190,8 +3201,11 @@ function DayPreviewSheet({preview, exById, unit, logs, restDefault, active, onCl
                 <div className="preview-detail">
                   {demo ? <div className="workout-demo" style={{margin:'0 0 10px'}}><AnimatedDemo demo={demo} /></div> :
                     <div className="target-line" style={{marginBottom:8}}>No demo image saved for this exercise yet.</div>}
-                  <div className="target-line" style={{marginBottom:10}}>Planned: {targetSummary(entry, ex, unit)}</div>
-                  <button className="btn btn-ghost btn-sm" onClick={e=>{e.stopPropagation(); activeDay ? launchDay() : onStart(startIndex);}}>{activeDay?I.refresh:I.flame}{activeDay?'Resume workout':'Start from this exercise'}</button>
+                  <div className="target-line" style={{marginBottom:6}}>Planned: {targetSummary(entry, ex, unit)}</div>
+                  {asArray(entry.sets).map((s,si)=>{ const line=setLine(s,ex,unit); return line ? <div key={si} className="target-line" style={{marginBottom:2}}>Set {si+1} — {line}</div> : null; })}
+                  {entry.machineSettings && <div className="target-line" style={{marginTop:6}}>⚙️ {entry.machineSettings}</div>}
+                  {entry.note && <div className="target-line" style={{marginTop:2}}>🗒 {entry.note}</div>}
+                  <button className="btn btn-ghost btn-sm" style={{marginTop:10}} onClick={e=>{e.stopPropagation(); activeDay ? launchDay() : onStart(startIndex);}}>{activeDay?I.refresh:I.flame}{activeDay?'Resume workout':'Start from this exercise'}</button>
                 </div>}
               {canLink && (
                 <div className="ss-connector">
