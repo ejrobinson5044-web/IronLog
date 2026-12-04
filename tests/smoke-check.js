@@ -99,6 +99,7 @@ check('supersets: link/unlink + grouped flow', index.includes('const groupsOf') 
 check('swap: similar-exercise sheet with movement ranking', index.includes('function SwapSheet') && index.includes('function rankAlternates') && index.includes('movementName') && index.includes('setSwapFor'));
 check('live swap rebuilds the replacement entry fresh', index.includes('const swapActiveEntry=') && index.includes('liveEntry(newId, true, day)') && index.includes('onSwap={swapActiveEntry}') && index.includes('if(old.group) fresh.group=old.group') && !index.includes('your sets carry over'));
 check('progress tab opens the calendar by default', index.includes("onClick={()=>setTab('calendar')}>{I.trophy}<span>Progress</span>") && index.includes('onOpenRecords={()=>setTab(\'records\')}') && index.includes('onOpenRecords') && index.includes('Records</button>'));
+check('exercise detail shows saved machine setup notes', index.includes('latestSetup') && index.includes('Machine setup:') && index.includes('s.machineSettings'));
 check('targets stay placeholders until actuals are entered', index.includes('goals never auto-log a set') && index.includes('return newEntry(id, planned, day);') && index.includes('placeholder={s[targetKey(f)]') && index.includes('Tap check to accept goal reps and start rest') && !index.includes('en.sets=asArray(en.sets).map(s=>applyTargetDefaults'));
 
 const failed = checks.filter((item) => !item.pass);

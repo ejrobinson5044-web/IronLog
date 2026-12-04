@@ -2105,7 +2105,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v105';
+const APP_VERSION = 'v106';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -4397,6 +4397,7 @@ function ExerciseDetail({ex, unit, rec, onClose, onDelete, onEdit, onVariant}){
   const demo=demoFor(ex);
   const ytUrl='https://www.youtube.com/results?search_query='+encodeURIComponent(ex.name+' proper form');
   const sessions=safeSessions.slice().reverse();
+  const latestSetup=(safeSessions.find(s=>s&&s.machineSettings&&String(s.machineSettings).trim())||{}).machineSettings||'';
   const sparkData=safeSessions.map(s=>s&&s.val).filter(Boolean);
   const mi=safeRec?metricInfo(safeRec.track,unit,ex):null;
   const tk=trackOf(ex);
@@ -4431,6 +4432,7 @@ function ExerciseDetail({ex, unit, rec, onClose, onDelete, onEdit, onVariant}){
           </div>
           <MuscleTiers ex={ex} />
           {ex.cue && <div className="cue"><b>Form cue:</b> {ex.cue}</div>}
+          {latestSetup && <div className="cue"><b>Machine setup:</b> {latestSetup}</div>}
           {onVariant && variantOptions.length>0 &&
             <div>
               <div className="section-h" style={{margin:'12px 0 8px'}}>Variations</div>
@@ -4452,6 +4454,7 @@ function ExerciseDetail({ex, unit, rec, onClose, onDelete, onEdit, onVariant}){
                   <div className="hist-1rm">{s.val}{mi.suffix}</div>
                 </div>
                 {(s.note||s.snote) && <div className="hist-note">🗒 {[s.note, s.snote].filter(Boolean).join(' · ')}</div>}
+                {s.machineSettings && <div className="hist-note">⚙️ {s.machineSettings}</div>}
               </div>)}
           <button className="btn btn-ghost btn-sm" style={{marginTop:18}} onClick={()=>onEdit(ex)}>{I.edit||I.plus}Edit exercise</button>
           {ex.custom && <button className="btn btn-danger btn-sm" style={{marginTop:10}} onClick={()=>onDelete(ex.id)}>{I.trash}Delete this exercise</button>}
