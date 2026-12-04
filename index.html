@@ -2137,7 +2137,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v112';
+const APP_VERSION = 'v113';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -4719,7 +4719,7 @@ function RoutineEditor({routine, exById, exercises, logs, restDefault, routines,
         <DayEditor day={days[dayIdx]} exById={exById} exercises={exercises} logs={logs} restDefault={restDefault} onCreate={onCreateExercise}
           onClose={()=>setDayIdx(null)} onSave={saveDay} />}
       {comparing &&
-        <DayCompareSheet days={days} labelMode={labelMode} exById={exById} unit={unit} onChange={setDays} onClose={()=>setComparing(false)} />}
+        <DayCompareSheet days={days} labelMode={labelMode} exById={exById} unit={unit} onChange={setDays} onSaveRoutine={saveRoutineEdits} canSave={valid} onClose={()=>setComparing(false)} />}
       {copyFor!==null && days[copyFor] &&
         <div className="overlay" onClick={e=>{if(e.target===e.currentTarget) setCopyFor(null);}}>
           <div className="sheet" onClick={e=>e.stopPropagation()} style={{maxHeight:'72vh'}}>
@@ -4777,59 +4777,72 @@ function RoutineEditor({routine, exById, exercises, logs, restDefault, routines,
 /* compare two days of a routine side by side and swap or move exercises
    between them. Edits apply to the routine editor's draft; the routine
    itself is saved with the editor's Save button. */
-function DayCompareSheet({days, labelMode, exById, unit, onChange, onClose}){
-  const [idxA,setIdxA]=useState(0);
-  const [idxB,setIdxB]=useState(()=>Math.min(1, days.length-1));
+function DayCompareSheet({days, labelMode, exById, unit, onChange, onSaveRoutine, canSave, onClose}){
+  const [cols,setCols]=useState([0, Math.min(1, days.length-1)]);
   const [sel,setSel]=useState(null);
   const [note,setNote]=useState('');
-  const dayA=days[idxA];
-  const dayB=days[idxB];
+  const dayAt=(pos)=>days[cols[pos]];
   const label=(d)=>{ if(!d) return 'Day'; const code=dayCode(d, days, labelMode); const nm=(d.name||'').trim(); return (nm && nm!=='Day') ? code+' · '+nm : code; };
-  const pickDay=(which,i)=>{
+  const pickDay=(pos,i)=>{
     setSel(null); setNote('');
-    if(which==='A'){ setIdxA(i); if(i===idxB){ const alt=days.findIndex((_,j)=>j!==i); if(alt>=0) setIdxB(alt); } }
-    else { setIdxB(i); if(i===idxA){ const alt=days.findIndex((_,j)=>j!==i); if(alt>=0) setIdxA(alt); } }
+    setCols(curr=>{
+      const next=[...curr];
+      const otherPos=next.findIndex((v,j)=>j!==pos&&v===i);
+      if(otherPos>=0) next[otherPos]=next[pos];
+      next[pos]=i;
+      return next;
+    });
   };
-  const applyPair=(nextA,nextB)=>{ const next=[...days]; next[idxA]=nextA; next[idxB]=nextB; onChange(next); };
-  const tap=(side,id)=>{
-    if(!sel){ setSel({side,id}); setNote(''); return; }
-    if(sel.side===side){ setSel(sel.id===id?null:{side,id}); return; }
-    const idA=sel.side==='A'?sel.id:id;
-    const idB=sel.side==='A'?id:sel.id;
-    if(idA===idB){ setNote('That exercise is on both days already — pick a different one to swap.'); return; }
-    if(asArray(dayA.exerciseIds).includes(idB)){ setNote('“'+(exById[idB]||{}).name+'” is already on '+label(dayA)+'.'); return; }
-    if(asArray(dayB.exerciseIds).includes(idA)){ setNote('“'+(exById[idA]||{}).name+'” is already on '+label(dayB)+'.'); return; }
-    const [nextA,nextB]=swapDayPair(dayA,idA,dayB,idB);
-    applyPair(nextA,nextB); setSel(null); setNote('');
+  const applyTwo=(posA,nextA,posB,nextB)=>{ const next=[...days]; next[cols[posA]]=nextA; next[cols[posB]]=nextB; onChange(next); };
+  const tap=(col,id)=>{
+    if(!sel){ setSel({col,id}); setNote(''); return; }
+    if(sel.col===col){ setSel(sel.id===id?null:{col,id}); return; }
+    const dayFrom=dayAt(sel.col), dayTo=dayAt(col);
+    const idFrom=sel.id, idTo=id;
+    if(idFrom===idTo){ setNote('That exercise is on both days already — pick a different one to swap.'); return; }
+    if(asArray(dayFrom.exerciseIds).includes(idTo)){ setNote('“'+(exById[idTo]||{}).name+'” is already on '+label(dayFrom)+'.'); return; }
+    if(asArray(dayTo.exerciseIds).includes(idFrom)){ setNote('“'+(exById[idFrom]||{}).name+'” is already on '+label(dayTo)+'.'); return; }
+    const [nextFrom,nextTo]=swapDayPair(dayFrom,idFrom,dayTo,idTo);
+    applyTwo(sel.col,nextFrom,col,nextTo); setSel(null); setNote('');
   };
-  const moveSelected=()=>{
+  const moveSelectedTo=(pos)=>{
     if(!sel) return;
-    const fromDay=sel.side==='A'?dayA:dayB;
-    const toDay=sel.side==='A'?dayB:dayA;
+    const fromDay=dayAt(sel.col), toDay=dayAt(pos);
     if(asArray(toDay.exerciseIds).includes(sel.id)){ setNote('“'+(exById[sel.id]||{}).name+'” is already on '+label(toDay)+'.'); return; }
     const [nextFrom,nextTo]=moveDayExercise(fromDay,toDay,sel.id);
-    if(sel.side==='A') applyPair(nextFrom,nextTo); else applyPair(nextTo,nextFrom);
-    setSel(null); setNote('');
+    applyTwo(sel.col,nextFrom,pos,nextTo); setSel(null); setNote('');
   };
-  const daySelect=(which, idx)=>(
-    <select value={idx} onChange={e=>pickDay(which, Number(e.target.value))} style={{width:'100%',padding:'9px 10px',borderRadius:10,background:'var(--surface2)',border:'1px solid var(--border)',color:'var(--text)',fontSize:13.5,fontFamily:'inherit',appearance:'none',WebkitAppearance:'none'}}>
+  const addColumn=()=>{
+    if(cols.length>=3) return;
+    const used=new Set(cols);
+    const nextIdx=days.findIndex((_,i)=>!used.has(i));
+    if(nextIdx<0) return;
+    setSel(null); setNote(''); setCols([...cols, nextIdx]);
+  };
+  const removeColumn=(pos)=>{
+    if(cols.length<=2) return;
+    setSel(null); setNote(''); setCols(cols.filter((_,i)=>i!==pos));
+  };
+  const daySelect=(pos)=>(
+    <select value={cols[pos]} onChange={e=>pickDay(pos, Number(e.target.value))} style={{flex:1,minWidth:0,padding:'9px 10px',borderRadius:10,background:'var(--surface2)',border:'1px solid var(--border)',color:'var(--text)',fontSize:13.5,fontFamily:'inherit',appearance:'none',WebkitAppearance:'none'}}>
       {days.map((d,i)=>(<option key={d.id} value={i}>{label(d)}</option>))}
     </select>);
-  const renderCol=(day, side)=>{
+  const renderCol=(pos)=>{
+    const day=dayAt(pos);
     const ids=asArray(day&&day.exerciseIds);
     return (
       <div style={{flex:1,minWidth:0}}>
-        <div style={{marginBottom:8}}>{daySelect(side, side==='A'?idxA:idxB)}</div>
+        <div style={{marginBottom:8,display:'flex',gap:6,alignItems:'center'}}>{daySelect(pos)}{cols.length>2 && <button className="x-btn" style={{flex:'none'}} onClick={()=>removeColumn(pos)}>{I.x}</button>}</div>
         {ids.length===0 &&
           <div style={{color:'var(--muted2)',fontSize:12.5,padding:'10px 2px'}}>No exercises on this day yet.</div>}
         {ids.map(id=>{
           const ex=exById[id];
-          const selected=sel&&sel.side===side&&sel.id===id;
+          const selected=sel&&sel.col===pos&&sel.id===id;
           const tgt=ex?targetSummary({sets:asArray(day.targets&&day.targets[id])}, ex, unit):'';
           const setup=day.setups&&day.setups[id];
           const grp=day.groups&&day.groups[id];
           return (
-            <div key={id} className="ex-row tap" onClick={()=>tap(side,id)} style={selected?{marginBottom:8,borderColor:'var(--accent)',background:'rgba(168,85,247,.07)'}:{marginBottom:8}}>
+            <div key={id} className="ex-row tap" onClick={()=>tap(pos,id)} style={selected?{marginBottom:8,borderColor:'var(--accent)',background:'rgba(168,85,247,.07)'}:{marginBottom:8}}>
               <div className="ex-info">
                 <div className="ex-name">{grp&&<span className="ss-tag" style={{marginRight:6}}>SS</span>}{ex?ex.name:'Missing exercise'}</div>
                 {ex&&<div className="ex-sub"><span style={{color:EQUIP[ex.eq]?EQUIP[ex.eq].c:'#888'}}>{ex.eq}</span>·<span style={{color:MUSCLE[ex.m]||'#888'}}>{ex.m}</span></div>}
@@ -4841,23 +4854,26 @@ function DayCompareSheet({days, labelMode, exById, unit, onChange, onClose}){
       </div>);
   };
   const selEx=sel?exById[sel.id]:null;
-  const otherLabel=sel?(sel.side==='A'?label(dayB):label(dayA)):'';
+  const otherCols=sel?cols.map((_,i)=>i).filter(i=>i!==sel.col):[];
   return (
     <div className="overlay" onClick={e=>{if(e.target===e.currentTarget) onClose();}}>
       <div className="sheet" onClick={e=>e.stopPropagation()} style={{maxHeight:'90vh'}}>
         <div className="sheet-grip"></div>
-        <div className="sheet-head"><h2>Compare days</h2><div style={{display:'flex',alignItems:'center',gap:8}}><button className="rc-edit" onClick={onClose}>{I.check}Done</button><button className="x-btn" onClick={onClose}>{I.x}</button></div></div>
+        <div className="sheet-head"><h2>Compare days</h2><div style={{display:'flex',alignItems:'center',gap:8}}><button className="rc-edit" disabled={!canSave} style={{opacity:canSave?1:.45}} onClick={()=>{ if(onSaveRoutine) onSaveRoutine(); }}>{I.check}Save routine</button><button className="rc-edit" onClick={onClose}>Done</button><button className="x-btn" onClick={onClose}>{I.x}</button></div></div>
         <div className="sheet-body">
-          <div style={{fontSize:12.5,color:'var(--muted2)',lineHeight:1.5,marginBottom:12}}>Pick two days to compare. Tap an exercise, then tap one on the other day to swap them — or move it across with the button below. Targets and machine setups travel with the exercise; superset groups stay with the day.</div>
-          <div style={{display:'flex',gap:10,alignItems:'flex-start'}}>
-            {renderCol(dayA,'A')}
-            {renderCol(dayB,'B')}
+          <div style={{fontSize:12.5,color:'var(--muted2)',lineHeight:1.5,marginBottom:12}}>Line up two or three days and compare them. Tap an exercise, then tap one on another day to swap them — or move it across with the buttons below. Targets and machine setups travel with the exercise; superset groups stay with the day. Save routine commits everything right here.</div>
+          <div style={{display:'flex',gap:8,alignItems:'flex-start'}}>
+            {cols.map((_,pos)=>renderCol(pos))}
           </div>
+          {cols.length<3 && days.length>cols.length &&
+            <button className="btn btn-ghost btn-sm" style={{marginTop:10}} onClick={addColumn}>{I.plus}Add a day to compare</button>}
           {sel&&selEx&&
             <div style={{marginTop:12,background:'var(--surface2)',border:'1px solid var(--border)',borderRadius:'var(--radius-sm)',padding:'12px'}}>
-              <div style={{fontSize:13,marginBottom:10}}><b>{selEx.name}</b> selected — tap an exercise on the other day to swap it, or:</div>
+              <div style={{fontSize:13,marginBottom:10}}><b>{selEx.name}</b> selected — tap an exercise on another day to swap it, or move it to:</div>
               <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-                <button className="btn btn-accent btn-sm" onClick={moveSelected}>{I.swap}Move to {otherLabel}</button>
+                {otherCols.map(pos=>(
+                  <button key={pos} className="btn btn-accent btn-sm" onClick={()=>moveSelectedTo(pos)}>{I.swap}Move to {label(dayAt(pos))}</button>
+                ))}
                 <button className="btn btn-ghost btn-sm" onClick={()=>{setSel(null);setNote('');}}>Cancel</button>
               </div>
             </div>}
