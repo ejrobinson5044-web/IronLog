@@ -625,6 +625,7 @@ const TRACK = {
   ws: {label:'Weight & reps', fields:['weight','reps']},
   r:  {label:'Reps only',     fields:['reps']},
   t:  {label:'Time',          fields:['time']},
+  s:  {label:'Stretch',       fields:['time']},
   dt: {label:'Distance & time',fields:['dist','time']},
   d:  {label:'Distance',      fields:['dist']},
   wt: {label:'Weight & time', fields:['weight','time']},
@@ -716,7 +717,7 @@ const fieldMode = (f)=> f==='reps' ? 'numeric' : 'decimal';
 const targetKey = (f)=> 'target'+f.charAt(0).toUpperCase()+f.slice(1);
 function setHasData(track, s){
   const w=+s.weight>0, r=+s.reps>0, t=+s.time>0, d=+s.dist>0;
-  switch(track){ case 'r':return r; case 't':return t; case 'd':return d; case 'dt':return d; case 'wt':return w&&t; case 'wd':return w&&d; default:return w&&r; }
+  switch(track){ case 'r':return r; case 't': case 's':return t; case 'd':return d; case 'dt':return d; case 'wt':return w&&t; case 'wd':return w&&d; default:return w&&r; }
 }
 function applyTargetDefaults(track,set){
   const fields=TRACK[track]?TRACK[track].fields:[];
@@ -742,7 +743,7 @@ function metricInfo(track, unit, ex){
   const du=distLabelFor(ex, unit);
   switch(track){
     case 'r':  return {label:'Max reps', suffix:'', volLabel:'total reps', volSuffix:''};
-    case 't':  return {label:'Best time', suffix:' min', volLabel:'total', volSuffix:' min'};
+    case 't': case 's': return {label:'Best time', suffix:' min', volLabel:'total', volSuffix:' min'};
     case 'd':  return {label:'Best distance', suffix:' '+du, volLabel:'total', volSuffix:' '+du};
     case 'dt': return {label:'Best distance', suffix:' '+du, volLabel:'total', volSuffix:' '+du};
     case 'wt': return {label:'Top weight', suffix:' '+unit, volLabel:'volume', volSuffix:' '+unit};
@@ -921,6 +922,7 @@ function setVolume(set, tk){
   if(tk==='wt') return (+set.weight||0)*(+set.time||0);
   if(tk==='r') return +set.reps||0;
   if(tk==='t') return +set.time||0;
+  if(tk==='s') return +set.time||0;
   if(tk==='wd') return +set.weight||0;
   return +set.dist||0;
 }
@@ -1689,6 +1691,36 @@ const SEED = [
   {name:"Plank", eq:"Bodyweight", m:"Core", track:"t", cue:"Hold a straight line; log total time."},
   {name:"Dead Hang", eq:"Bodyweight", m:"Forearms", track:"t", cue:"Hang for time \u2014 grip and shoulders."},
   {name:"Farmer's Carry", eq:"Dumbbell", m:"Forearms", sec:"Core", track:"wt", cue:"Heavy carry \u2014 log load and time."},
+  {name:'Doorway Chest Stretch', eq:'Bodyweight', m:'Chest', track:'s', cue:'Forearms on the doorframe, step through until you feel the stretch across the chest. Hold 30\u201360 sec.'},
+  {name:'Wall Chest Stretch', eq:'Bodyweight', m:'Chest', track:'s', cue:'Palm flat on a wall at shoulder height, turn away slowly. Hold 30 sec each side.'},
+  {name:'Cat-Cow Stretch', eq:'Bodyweight', m:'Back', sec:'Core', track:'s', cue:'On all fours, alternate arching and rounding the spine, slow and controlled.'},
+  {name:'Child\u2019s Pose', eq:'Bodyweight', m:'Back', sec:'Glutes', track:'s', cue:'Knees wide, sit back to your heels, arms reaching forward. Breathe into the stretch.'},
+  {name:'Seated Spinal Twist', eq:'Bodyweight', m:'Back', sec:'Core', track:'s', cue:'Sit tall, cross one leg over, twist gently toward the top leg. Hold 30 sec each side.'},
+  {name:'Behind-the-Back Shoulder Stretch', eq:'Bodyweight', m:'Front Delts', track:'s', cue:'Clasp hands behind your back and lift gently until the front of the shoulders opens.'},
+  {name:'Overhead Shoulder Stretch', eq:'Bodyweight', m:'Front Delts', track:'s', cue:'Reach both arms overhead, interlace fingers and press palms up. Hold 20\u201330 sec.'},
+  {name:'Cross-Body Shoulder Stretch', eq:'Bodyweight', m:'Side Delts', sec:'Rear Delts', track:'s', cue:'Pull one arm across your chest with the other hand. Hold 30 sec each side.'},
+  {name:'Overhead Side Stretch', eq:'Bodyweight', m:'Side Delts', sec:'Core', track:'s', cue:'Arms overhead, lean to one side to open the side body. Hold 20\u201330 sec each side.'},
+  {name:'Cross-Arm Rear Delt Stretch', eq:'Bodyweight', m:'Rear Delts', track:'s', cue:'Arm across the chest, pull the elbow in with the opposite hand. Hold 30 sec each side.'},
+  {name:'Wall Biceps Stretch', eq:'Bodyweight', m:'Biceps', sec:'Forearms', track:'s', cue:'Palm flat on a wall behind you, fingers down, turn away gently. Hold 30 sec each side.'},
+  {name:'Seated Biceps Stretch', eq:'Bodyweight', m:'Biceps', track:'s', cue:'Sit with hands behind you on the floor, fingers back, shift forward slightly. Hold 20\u201330 sec.'},
+  {name:'Overhead Triceps Stretch', eq:'Bodyweight', m:'Triceps', track:'s', cue:'One arm overhead, bend the elbow and pull gently with the other hand. Hold 30 sec each side.'},
+  {name:'Cross-Body Triceps Stretch', eq:'Bodyweight', m:'Triceps', sec:'Side Delts', track:'s', cue:'Elbow across the body, pull it toward the opposite shoulder. Hold 30 sec each side.'},
+  {name:'Wrist Flexor Stretch', eq:'Bodyweight', m:'Forearms', track:'s', cue:'Arm out, palm up, pull the fingers back with the other hand. Hold 20\u201330 sec each side.'},
+  {name:'Wrist Extensor Stretch', eq:'Bodyweight', m:'Forearms', track:'s', cue:'Arm out, palm down, press the back of the hand down gently. Hold 20\u201330 sec each side.'},
+  {name:'Standing Quad Stretch', eq:'Bodyweight', m:'Quads', track:'s', cue:'Pull your foot to your glute, knees together, tall posture. Hold 30 sec each side.'},
+  {name:'Kneeling Quad Stretch', eq:'Bodyweight', m:'Quads', sec:'Glutes', track:'s', cue:'Kneel, step one foot forward, tuck the pelvis and lean into the back leg. Hold 30 sec each side.'},
+  {name:'Standing Hamstring Stretch', eq:'Bodyweight', m:'Hamstrings', track:'s', cue:'Foot on a low step, hinge at the hips with a flat back. Hold 30 sec each side.'},
+  {name:'Seated Hamstring Stretch', eq:'Bodyweight', m:'Hamstrings', track:'s', cue:'One leg out, hinge forward from the hips toward your toes. Hold 30 sec each side.'},
+  {name:'Figure-4 Glute Stretch', eq:'Bodyweight', m:'Glutes', track:'s', cue:'Ankle over the opposite knee, pull the bottom leg in. Hold 30\u201360 sec each side.'},
+  {name:'Pigeon Stretch', eq:'Bodyweight', m:'Glutes', sec:'Hamstrings', track:'s', cue:'Front shin across the mat, back leg long, fold forward. Hold 30\u201360 sec each side.'},
+  {name:'Wall Calf Stretch', eq:'Bodyweight', m:'Calves', track:'s', cue:'Hands on a wall, back leg straight, heel down. Hold 30 sec each side.'},
+  {name:'Bent-Knee Calf Stretch', eq:'Bodyweight', m:'Calves', track:'s', cue:'Same position with the back knee bent to reach the lower calf. Hold 30 sec each side.'},
+  {name:'Cobra Stretch', eq:'Bodyweight', m:'Core', sec:'Back', track:'s', cue:'Prone, press through your hands to lift the chest, keep hips down. Hold 20\u201330 sec.'},
+  {name:'Standing Side Bend', eq:'Bodyweight', m:'Core', sec:'Side Delts', track:'s', cue:'Arms overhead, lean to each side and keep the hips still. Hold 20 sec each side.'},
+  {name:'Supine Spinal Twist', eq:'Bodyweight', m:'Core', sec:'Back', track:'s', cue:'Knees to one side, arms wide, shoulders on the floor. Hold 30 sec each side.'},
+  {name:'Full-Body Stretch Flow', eq:'Bodyweight', m:'Full Body', track:'s', cue:'Reach overhead, fold forward, then open the chest \u2014 move slowly through each position.'},
+  {name:'Downward Dog', eq:'Bodyweight', m:'Full Body', sec:'Hamstrings', track:'s', cue:'Hips high, heels reaching down, spine long. Hold 30\u201360 sec.'},
+  {name:'World\u2019s Greatest Stretch', eq:'Bodyweight', m:'Full Body', sec:'Quads', track:'s', cue:'Deep lunge, twist toward the front leg, reach overhead. Hold 20\u201330 sec each side.'},
 ].map(e => normalizeExerciseVariant({ id:uid(), media:'', custom:false, track: e.track||'ws', side:e.side||'', ...e }));
 
 /* Merge library updates (new exercises, re-tagged muscles) into a user's saved data.
@@ -2105,7 +2137,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v106';
+const APP_VERSION = 'v107';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -2638,7 +2670,7 @@ function App(){
             if(e>val){val=e; top= tk==='ws'?`${w}×${sec}`:`${w}×${sec}min`; tw=w; tr=sec;} if(w>mw)mw=w; vol+= tk==='ws'? w*sec : w; });
         } else if(tk==='r'){
           valid.forEach(s=>{ const rr=+s.reps; if(rr>val){val=rr;top=`${rr} reps`;tr=rr;} vol+=rr; });
-        } else if(tk==='t'){
+        } else if(tk==='t'||tk==='s'){
           valid.forEach(s=>{ const t=+s.time; if(t>val){val=t;top=`${t} min`;} vol+=t; });
         } else if(tk==='wd'){
           valid.forEach(s=>{ const w=+s.weight||0; if(w>val){val=w; top=`${w} ${unit} · ${+s.dist||0}`; tw=w;} if(w>mw)mw=w; vol+=w; });

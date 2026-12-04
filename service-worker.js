@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'ironlog-v106';
+const CACHE_VERSION = 'ironlog-v107';
 
 const SHELL = [
   './','./index.html','./index-v2.html','./app-loader.js',

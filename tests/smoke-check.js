@@ -100,6 +100,8 @@ check('swap: similar-exercise sheet with movement ranking', index.includes('func
 check('live swap rebuilds the replacement entry fresh', index.includes('const swapActiveEntry=') && index.includes('liveEntry(newId, true, day)') && index.includes('onSwap={swapActiveEntry}') && index.includes('if(old.group) fresh.group=old.group') && !index.includes('your sets carry over'));
 check('progress tab opens the calendar by default', index.includes("onClick={()=>setTab('calendar')}>{I.trophy}<span>Progress</span>") && index.includes('onOpenRecords={()=>setTab(\'records\')}') && index.includes('onOpenRecords') && index.includes('Records</button>'));
 check('exercise detail shows saved machine setup notes', index.includes('latestSetup') && index.includes('Machine setup:') && index.includes('s.machineSettings'));
+check('stretch track logs time only', index.includes("s:  {label:'Stretch',       fields:['time']}") && index.includes("case 't': case 's':return t;") && index.includes("tk==='t'||tk==='s'") && index.includes("if(tk==='s') return +set.time||0;"));
+check('generic stretches loaded for every body part', (index.match(/track:'s'/g)||[]).length>=24 && index.includes('Doorway Chest Stretch') && index.includes('Pigeon Stretch') && index.includes('Overhead Triceps Stretch') && index.includes('Standing Quad Stretch'));
 check('targets stay placeholders until actuals are entered', index.includes('goals never auto-log a set') && index.includes('return newEntry(id, planned, day);') && index.includes('placeholder={s[targetKey(f)]') && index.includes('Tap check to accept goal reps and start rest') && !index.includes('en.sets=asArray(en.sets).map(s=>applyTargetDefaults'));
 
 const failed = checks.filter((item) => !item.pass);
