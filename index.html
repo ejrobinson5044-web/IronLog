@@ -2137,7 +2137,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v108';
+const APP_VERSION = 'v109';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -2369,14 +2369,14 @@ function App(){
   };
   const newEntry = (id, planned=false, day=null)=>{
     const ex=exById[id];
-    return { exerciseId:id, sets: planSetsFor(id, day) || lastSetsFor(id) || blankSets(planned?3:1, ex, planned), note: lastNoteFor(id), machineSettings: lastMachineSettingsFor(id) };
+    return { exerciseId:id, sets: planSetsFor(id, day) || lastSetsFor(id) || blankSets(planned?3:1, ex, planned), note: lastNoteFor(id), machineSettings: (day && day.setups && day.setups[id]) || lastMachineSettingsFor(id) };
   };
   // For a LIVE workout: keep targets as placeholders/goals. Actual fields stay
   // blank until the lifter records what happened, so goals never auto-log a set.
   const liveEntry = (id, planned=false, day=null)=>{
     return newEntry(id, planned, day);
   };
-  const normalizeDayShape=(baseDay, nextIds, nextGroups)=>{
+  const normalizeDayShape=(baseDay, nextIds, nextGroups, nextSetups)=>{
     const ids=[...new Set(asArray(nextIds).filter(Boolean))];
     const keep=new Set(ids);
     const rawGroups=nextGroups||baseDay&&baseDay.groups||{};
@@ -2393,7 +2393,10 @@ function App(){
     const targets={};
     const sourceTargets=baseDay&&baseDay.targets||{};
     ids.forEach(id=>{ if(sourceTargets[id]) targets[id]=sourceTargets[id]; });
-    return {...(baseDay||{}), exerciseIds:ids, groups, targets};
+    const setups={};
+    const sourceSetups=nextSetups!==undefined ? nextSetups : (baseDay&&baseDay.setups||{});
+    ids.forEach(id=>{ const v=sourceSetups[id]; if(v && String(v).trim()) setups[id]=String(v); });
+    return {...(baseDay||{}), exerciseIds:ids, groups, targets, setups};
   };
   const activeMatchesDay=(workout, programId, dayId)=>!!(workout && programId && dayId && workout.routineId===programId && workout.dayId===dayId);
   const entryHasSessionData=(entry)=>{
@@ -2494,7 +2497,14 @@ function App(){
         if(!d || d.id!==workout.dayId) return d;
         const keepSet=new Set(shape.exerciseIds);
         const sections={}; keepSet.forEach(id=>{ const s=shape.sections[id]||(d.sections&&d.sections[id]); if(s&&s!=='main') sections[id]=s; });
-        return {...d, exerciseIds:shape.exerciseIds, groups:shape.groups, targets:shape.targets, sections};
+        const setups={...(d.setups||{})};
+        shape.exerciseIds.forEach(id=>{
+          const en=asArray(workout.entries).find(e=>e && e.exerciseId===id && !e.sessionOnly);
+          const v=en && en.machineSettings;
+          if(v && String(v).trim()) setups[id]=String(v);
+          else if(en && machineSettingsApply(exById[id])) delete setups[id];
+        });
+        return {...d, exerciseIds:shape.exerciseIds, groups:shape.groups, targets:shape.targets, sections, setups};
       })};
     }));
   };
@@ -2568,10 +2578,10 @@ function App(){
     if(!day) return;
     setPreviewDay({day, program, label, entries:dayIds.map(id=>newEntry(id, true, day))});
   };
-  const updatePreviewDay = (nextIds, nextGroups)=>{
+  const updatePreviewDay = (nextIds, nextGroups, nextSetups)=>{
     const p=previewDay;
     if(!p || !p.day || !p.program) return;
-    const nextDay=normalizeDayShape(p.day, nextIds, nextGroups);
+    const nextDay=normalizeDayShape(p.day, nextIds, nextGroups, nextSetups);
     const updateDays=days=>asArray(days).map(d=>d&&d.id===p.day.id?nextDay:d);
     setRoutines(curr=>asArray(curr).map(r=>r&&r.id===p.program.id?{...r, days:updateDays(r.days)}:r));
     setPreviewDay(curr=>{
@@ -2584,6 +2594,13 @@ function App(){
       };
     });
     syncActiveWithPlanDay(p.program.id, nextDay);
+  };
+  const updatePreviewDaySetup=(exId, value)=>{
+    const p=previewDay;
+    if(!p || !p.day || !p.program) return;
+    const nextSetups={...(p.day.setups||{})};
+    if(value && String(value).trim()) nextSetups[exId]=value; else delete nextSetups[exId];
+    updatePreviewDay(asArray(p.day.exerciseIds), p.day.groups||{}, nextSetups);
   };
   const deleteFromPreviewDay=(exId)=>{
     if(!previewDay||!previewDay.day) return;
@@ -2634,7 +2651,7 @@ function App(){
   };
   const deleteRoutine = (id)=>{ setRoutines(routines.filter(r=>r.id!==id)); setEditRoutine(undefined); flash('Routine deleted'); };
   const copyDayToRoutine = (day, targetRoutineId)=>{
-    const cloned={ id:uid(), slot:uid(), name:day.name||'', exerciseIds:asArray(day.exerciseIds).slice(), groups:{...(day.groups||{})}, targets:{...(day.targets||{})} };
+    const cloned={ id:uid(), slot:uid(), name:day.name||'', exerciseIds:asArray(day.exerciseIds).slice(), groups:{...(day.groups||{})}, targets:{...(day.targets||{})}, setups:{...(day.setups||{})} };
     const targetName=(routines.find(r=>r.id===targetRoutineId)||{}).name||'routine';
     setRoutines(routines.map(r=> r.id===targetRoutineId ? {...r, days:[...asArray(r.days), cloned]} : r));
     flash('Day copied to '+targetName);
@@ -2755,7 +2772,7 @@ function App(){
       {editEx && <NewExerciseSheet exercise={editEx} onClose={()=>setEditEx(null)} onSave={(p)=>updateExercise(editEx.id, p)} />}
       {editRoutine!==undefined && <RoutineEditor routine={editRoutine} exById={exById} exercises={exercises} logs={logs} restDefault={restDefault} routines={routines} onCopyDayToRoutine={copyDayToRoutine} onCreateExercise={addCustomExercise} onClose={()=>setEditRoutine(undefined)} onSave={saveRoutine} onDelete={deleteRoutine} />}
       {previewDay && <DayPreviewSheet preview={previewDay} exById={exById} unit={unit} logs={logs} restDefault={restDefault} active={active}
-        onClose={()=>setPreviewDay(null)} onResume={()=>{ setPreviewDay(null); setTab('train'); }} onStart={(idx=0)=>{ const p=previewDay; setPreviewDay(null); startDay(p.day,p.program,p.label,idx); }} onUpdateDay={updatePreviewDay} onDeleteEx={deleteFromPreviewDay} exercises={exercises} onCreateExercise={addCustomExercise} onSaveExercise={(updated)=>{ setExercises(curr=>curr.map(e=>e.id===updated.id?updated:e)); flash('Exercise updated'); }} />}
+        onClose={()=>setPreviewDay(null)} onResume={()=>{ setPreviewDay(null); setTab('train'); }} onStart={(idx=0)=>{ const p=previewDay; setPreviewDay(null); startDay(p.day,p.program,p.label,idx); }} onUpdateDay={updatePreviewDay} onUpdateSetup={updatePreviewDaySetup} onDeleteEx={deleteFromPreviewDay} exercises={exercises} onCreateExercise={addCustomExercise} onSaveExercise={(updated)=>{ setExercises(curr=>curr.map(e=>e.id===updated.id?updated:e)); flash('Exercise updated'); }} />}
       {pickerFor==='active' && active &&
         <ExercisePicker exercises={exercises} preselected={asArray(active.entries).map(e=>e.exerciseId)}
           onClose={()=>setPickerFor(null)} onCreate={addCustomExercise}
@@ -3073,7 +3090,7 @@ function useDragReorder({ids, onMove, onDrop, onHold, holdMs=300}){
 }
 const reorderMove=(setIds)=>(from,to)=>setIds(a=>{ const b=[...a]; const [x]=b.splice(from,1); b.splice(to,0,x); return b; });
 
-function DayPreviewSheet({preview, exById, unit, logs, restDefault, active, onClose, onStart, onResume, onUpdateDay, onDeleteEx, exercises, onCreateExercise, onSaveExercise}){
+function DayPreviewSheet({preview, exById, unit, logs, restDefault, active, onClose, onStart, onResume, onUpdateDay, onUpdateSetup, onDeleteEx, exercises, onCreateExercise, onSaveExercise}){
   const day=preview.day||{};
   const program=preview.program||{};
   const entries=asArray(preview.entries);
@@ -3132,6 +3149,12 @@ function DayPreviewSheet({preview, exById, unit, logs, restDefault, active, onCl
     if(dragId) return;
     setSelectedId(curr=>curr===id?null:id);
   };
+  const updDaySetup=(id,key,value)=>{
+    const cur=(entryById[id]&&entryById[id].machineSettings)||'';
+    const parsed=parseMachineSettings(cur);
+    parsed[key]=value;
+    if(onUpdateSetup) onUpdateSetup(id, formatMachineSettings(parsed));
+  };
   const availableCount=ids.filter(id=>exById[id]).length;
   const supersetCount=[...new Set(Object.values(groups||{}).filter(Boolean))].length;
   const activeDay=!!(active && program && day && active.routineId===program.id && active.dayId===day.id);
@@ -3174,6 +3197,7 @@ function DayPreviewSheet({preview, exById, unit, logs, restDefault, active, onCl
               </div>
             );
             const entry=entryById[id]||{sets:[]};
+            const setup=parseMachineSettings(entry.machineSettings||'');
             const dragging=dragId===id;
             const holding=holdId===id;
             const selected=selectedId===id;
@@ -3203,8 +3227,16 @@ function DayPreviewSheet({preview, exById, unit, logs, restDefault, active, onCl
                     <div className="target-line" style={{marginBottom:8}}>No demo image saved for this exercise yet.</div>}
                   <div className="target-line" style={{marginBottom:6}}>Planned: {targetSummary(entry, ex, unit)}</div>
                   {asArray(entry.sets).map((s,si)=>{ const line=setLine(s,ex,unit); return line ? <div key={si} className="target-line" style={{marginBottom:2}}>Set {si+1} — {line}</div> : null; })}
-                  {entry.machineSettings && <div className="target-line" style={{marginTop:6}}>⚙️ {entry.machineSettings}</div>}
-                  {entry.note && <div className="target-line" style={{marginTop:2}}>🗒 {entry.note}</div>}
+                  {machineSettingsApply(ex) &&
+                    <div className="machine-setup" style={{marginTop:10}}>
+                      <label>{I.gear}<span>Machine setup</span></label>
+                      <div className="machine-grid">
+                        {MACHINE_KEYS.map(item=>
+                          <input key={item.k} placeholder={item.label} value={setup[item.k]||''} onChange={e=>updDaySetup(id,item.k,e.target.value)} />)}
+                      </div>
+                      <input placeholder="Setup note" value={setup.note||''} onChange={e=>updDaySetup(id,'note',e.target.value)} />
+                    </div>}
+                  {entry.note && <div className="target-line" style={{marginTop:6}}>🗒 {entry.note}</div>}
                   <button className="btn btn-ghost btn-sm" style={{marginTop:10}} onClick={e=>{e.stopPropagation(); activeDay ? launchDay() : onStart(startIndex);}}>{activeDay?I.refresh:I.flame}{activeDay?'Resume workout':'Start from this exercise'}</button>
                 </div>}
               {canLink && (
