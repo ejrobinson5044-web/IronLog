@@ -2137,7 +2137,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v110';
+const APP_VERSION = 'v111';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -4783,7 +4783,7 @@ function DayCompareSheet({days, labelMode, exById, unit, onChange, onClose}){
   const [note,setNote]=useState('');
   const dayA=days[idxA];
   const dayB=days[idxB];
-  const label=(d)=> d ? (dayCode(d, days, labelMode)+(d.name?' · '+d.name:'')) : 'Day';
+  const label=(d)=>{ if(!d) return 'Day'; const code=dayCode(d, days, labelMode); const nm=(d.name||'').trim(); return (nm && nm!=='Day') ? code+' · '+nm : code; };
   const pickDay=(which,i)=>{
     setSel(null); setNote('');
     if(which==='A'){ setIdxA(i); if(i===idxB){ const alt=days.findIndex((_,j)=>j!==i); if(alt>=0) setIdxB(alt); } }
