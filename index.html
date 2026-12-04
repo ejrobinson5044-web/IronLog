@@ -2105,7 +2105,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v104';
+const APP_VERSION = 'v105';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -2697,7 +2697,7 @@ function App(){
           <RecordsView records={records} exById={exById} logs={logs} unit={unit} onOpen={setDetailEx} onOpenCalendar={()=>setTab('calendar')} />}
         {tab==='calendar' &&
           <CalendarView logs={logs} measurements={measurements} exById={exById} unit={unit}
-            onOpenMeasure={(date,entry)=>setMeasSheet({date:date||todayISO(), entry:entry||null})} />}
+            onOpenMeasure={(date,entry)=>setMeasSheet({date:date||todayISO(), entry:entry||null})} onOpenRecords={()=>setTab('records')} />}
       </div>
 
       {tab==='routines' && <button className="fab" onClick={()=>setEditRoutine(null)}>{I.plus}</button>}
@@ -2712,7 +2712,7 @@ function App(){
         <button className={tab==='routines'?'on':''} onClick={()=>setTab('routines')}>{I.list}<span>Plan</span></button>
         <button className={tab==='train'?'on':''} onClick={()=>setTab('train')}>{I.flame}<span>Train</span></button>
         <button className={tab==='library'?'on':''} onClick={()=>setTab('library')}>{I.dumbbell}<span>Exercises</span></button>
-        <button className={(tab==='records'||tab==='calendar')?'on':''} onClick={()=>setTab('records')}>{I.trophy}<span>Progress</span></button>
+        <button className={(tab==='records'||tab==='calendar')?'on':''} onClick={()=>setTab('calendar')}>{I.trophy}<span>Progress</span></button>
       </nav>
 
       {detailEx && <ExerciseDetail key={detailEx.id} ex={detailEx} unit={unit} rec={records[detailEx.id]} onClose={()=>setDetailEx(null)} onDelete={deleteExercise} onEdit={setEditEx} onVariant={createExerciseVariant} />}
@@ -4188,7 +4188,7 @@ function WorkoutOptionsSheet({onClose, onDiscard}){
 /* ============================================================
    RECORDS
    ============================================================ */
-function CalendarView({logs, measurements, exById, unit, onOpenMeasure}){
+function CalendarView({logs, measurements, exById, unit, onOpenMeasure, onOpenRecords}){
   const today=todayISO();
   const [view,setView]=useState(()=>{ const d=new Date(); return {y:d.getFullYear(), m:d.getMonth()}; });
   const [sel,setSel]=useState(today);
@@ -4207,6 +4207,7 @@ function CalendarView({logs, measurements, exById, unit, onOpenMeasure}){
   const selMeas=measByDate[sel];
   return (
     <div>
+      <div className="section-h" style={{marginTop:8}}><span>Calendar</span><button className="mini-link" onClick={onOpenRecords}>{I.trophy}Records</button></div>
       <div className="cal-head">
         <button onClick={prev} className="cal-nav">‹</button>
         <div className="cal-title">{monthLabel}</div>
