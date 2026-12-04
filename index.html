@@ -2137,7 +2137,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v111';
+const APP_VERSION = 'v112';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -4362,7 +4362,8 @@ function MeasurementsSheet({date, entry, last, unit, onClose, onSave}){
 
 function RecordsView({records, exById, logs, unit, onOpen, onOpenCalendar}){
   const ids=Object.keys(records);
-  const [sortMode,setSortMode]=useState('az');
+  const [sortMode,setSortMode]=useState(()=>{ const saved=store.get('recordsSort','az'); return saved==='recent'?'recent':'az'; });
+  useEffect(()=>store.set('recordsSort',sortMode),[sortMode]);
   const totalWorkouts=logs.length;
   const totalVol=logs.reduce((n,s)=>n+s.entries.reduce((v,e)=>v+e.sets.reduce((vv,st)=>vv+(+st.weight||0)*(+st.reps||0),0),0),0);
   const weekAgo=new Date(Date.now()-6*864e5).toISOString().slice(0,10);

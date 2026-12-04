@@ -105,6 +105,7 @@ check('generic stretches loaded for every body part', (index.match(/track:'s'/g)
 check('day preview shows per-set targets and setup', index.includes('function setLine') && index.includes('Set {si+1}') && index.includes('entry.machineSettings') && index.includes('Planned: {targetSummary(entry, ex, unit)}'));
 check('setup notes persist on the routine day', index.includes('day.setups[id]') && index.includes('nextSetups') && index.includes('onUpdateSetup') && index.includes('updDaySetup') && index.includes('setups:{...(day.setups||{})}'));
 check('compare days swaps and moves exercises', index.includes('function DayCompareSheet') && index.includes('function swapDayPair') && index.includes('function moveDayExercise') && index.includes('Compare days') && index.includes('onChange={setDays}') && index.includes("nm!=='Day'"));
+check('records sort persists between visits', index.includes("store.get('recordsSort','az')") && index.includes("store.set('recordsSort',sortMode)"));
 check('targets stay placeholders until actuals are entered', index.includes('goals never auto-log a set') && index.includes('return newEntry(id, planned, day);') && index.includes('placeholder={s[targetKey(f)]') && index.includes('Tap check to accept goal reps and start rest') && !index.includes('en.sets=asArray(en.sets).map(s=>applyTargetDefaults'));
 
 const failed = checks.filter((item) => !item.pass);
