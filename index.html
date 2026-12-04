@@ -2105,7 +2105,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v103';
+const APP_VERSION = 'v104';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -2511,6 +2511,26 @@ function App(){
       entries });
     setTab('train');
   };
+  // Swap a live-workout exercise for a fresh one: the replacement starts with
+  // its own sets — the day's targets for it, else its last session as targets,
+  // else blank sets — and none of the old lift's logged weight/reps, done
+  // flags, note or machine setup carry over. The slot (superset group,
+  // section, session-only flag) stays put.
+  const swapActiveEntry=(ei, newId)=>{
+    if(!active || !exById[newId]) return;
+    const entries=asArray(active.entries);
+    const old=entries[ei];
+    if(!old || old.exerciseId===newId) return;
+    const program=asArray(routines).find(r=>r&&r.id===active.routineId);
+    const day=program ? asArray(program.days).find(d=>d&&d.id===active.dayId) : null;
+    const fresh=liveEntry(newId, true, day);
+    if(old.group) fresh.group=old.group;
+    if(old.section) fresh.section=old.section;
+    if(old.sessionOnly) fresh.sessionOnly=true;
+    const next={...active, entries:entries.map((en,i)=>i===ei?fresh:en)};
+    setActive(next);
+    persistRoutineDayShape(next);
+  };
   const openDayPreview = (day, program, label)=>{
     const dayIds=asArray(day&&day.exerciseIds);
     if(!day) return;
@@ -2671,6 +2691,7 @@ function App(){
           <TrainView active={active} exById={exById} unit={unit} restDefault={restDefault} records={records} logs={logs} exercises={exercises}
             setActive={setActive} onFinish={requestFinishWorkout} onDiscard={discardWorkout}
             onStartQuick={()=>startDay(null,null)} onAddExercise={()=>setPickerFor('active')} startRest={startRest}
+            onSwap={swapActiveEntry}
             onRoutineUpdate={persistRoutineDayShape} onCreateExercise={addCustomExercise} />}
         {tab==='records' &&
           <RecordsView records={records} exById={exById} logs={logs} unit={unit} onOpen={setDetailEx} onOpenCalendar={()=>setTab('calendar')} />}
@@ -3546,7 +3567,7 @@ function SwapSheet({current, exercises, onClose, onSwap, onCreate}){
         <div className="sheet-head"><h2>Swap exercise</h2><button className="x-btn" onClick={onClose}>{I.x}</button></div>
         <div className="sheet-body">
           <div style={{fontSize:12.5,color:'var(--muted)',marginBottom:10}}>
-            {current ? <span>Bench taken? Rotate <b style={{color:'var(--text)'}}>{current.name}</b> for a similar move — your sets carry over.</span> : 'Pick a replacement.'}
+            {current ? <span>Bench taken? Rotate <b style={{color:'var(--text)'}}>{current.name}</b> for a similar move — the replacement starts fresh with its own targets.</span> : 'Pick a replacement.'}
           </div>
           <div className="field" style={{marginBottom:12}}>
             <input placeholder="Search all exercises…" value={q} onChange={e=>setQ(e.target.value)} />
@@ -3679,7 +3700,7 @@ function FinishReviewSheet({review, unit, onClose, onSave, onTogglePlan}){
   );
 }
 
-function TrainView({active, exById, unit, restDefault, records, logs, setActive, onFinish, onDiscard, onStartQuick, onAddExercise, startRest, exercises, onRoutineUpdate, onCreateExercise}){
+function TrainView({active, exById, unit, restDefault, records, logs, setActive, onFinish, onDiscard, onStartQuick, onAddExercise, startRest, exercises, onSwap, onRoutineUpdate, onCreateExercise}){
   const [elapsed,setElapsed]=useState(0);
   const [showReorder,setShowReorder]=useState(false);
   const [swapFor,setSwapFor]=useState(null);
@@ -3785,7 +3806,7 @@ function TrainView({active, exById, unit, restDefault, records, logs, setActive,
     ens.forEach(en=>{ if(en && en.group===g) delete en.group; });
     saveActive(e, true);
   };
-  const doSwap=(ei,newId)=>{ const e=clone(active); const en=asArray(e.entries)[ei]; if(!en || !exById[newId]) return; en.exerciseId=newId; saveActive(e, true); };
+  const doSwap=(ei,newId)=>{ if(onSwap) return onSwap(ei,newId); const e=clone(active); const en=asArray(e.entries)[ei]; if(!en || !exById[newId]) return; const ex=exById[newId]; en.exerciseId=newId; en.sets=Array.from({length:3},()=>defaultSetFor(ex,true)); en.note=''; en.machineSettings=''; saveActive(e, true); };
 
   const setFocusIndex=(idx)=>{
     if(!guided) return;

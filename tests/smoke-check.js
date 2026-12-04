@@ -97,6 +97,7 @@ check('app version badge matches sw cache version', (()=>{ const a=index.match(/
 check('v2 shell loads helper once, service worker serves shell as-is', v2.includes('<script src="./ironlog-patch.js" defer></script>') && v2.split('ironlog-patch.js').length === 2 && v2.includes('ironlog-fixed-bottom-patch') && !sw.includes('appShellWithPatch') && !sw.includes('v60') && !sw.includes('ironlog-update-patch.js') && !sw.includes('.replace('));
 check('supersets: link/unlink + grouped flow', index.includes('const groupsOf') && index.includes('linkWithNext') && index.includes('unlinkGroup') && index.includes('superset-wrap') && index.includes('Superset: '));
 check('swap: similar-exercise sheet with movement ranking', index.includes('function SwapSheet') && index.includes('function rankAlternates') && index.includes('movementName') && index.includes('setSwapFor'));
+check('live swap rebuilds the replacement entry fresh', index.includes('const swapActiveEntry=') && index.includes('liveEntry(newId, true, day)') && index.includes('onSwap={swapActiveEntry}') && index.includes('if(old.group) fresh.group=old.group') && !index.includes('your sets carry over'));
 check('targets stay placeholders until actuals are entered', index.includes('goals never auto-log a set') && index.includes('return newEntry(id, planned, day);') && index.includes('placeholder={s[targetKey(f)]') && index.includes('Tap check to accept goal reps and start rest') && !index.includes('en.sets=asArray(en.sets).map(s=>applyTargetDefaults'));
 
 const failed = checks.filter((item) => !item.pass);
