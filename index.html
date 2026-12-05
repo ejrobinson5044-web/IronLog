@@ -2137,7 +2137,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v116';
+const APP_VERSION = 'v117';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -2651,7 +2651,7 @@ function App(){
   };
   const deleteRoutine = (id)=>{ setRoutines(routines.filter(r=>r.id!==id)); setEditRoutine(undefined); flash('Routine deleted'); };
   const copyDayToRoutine = (day, targetRoutineId)=>{
-    const cloned={ id:uid(), slot:uid(), name:day.name||'', exerciseIds:asArray(day.exerciseIds).slice(), groups:{...(day.groups||{})}, targets:{...(day.targets||{})}, setups:{...(day.setups||{})} };
+    const cloned={ id:uid(), slot:uid(), name:day.name||'', exerciseIds:asArray(day.exerciseIds).slice(), groups:{...(day.groups||{})}, targets:{...(day.targets||{})}, setups:{...(day.setups||{})}, sections:{...(day.sections||{})} };
     const targetName=(routines.find(r=>r.id===targetRoutineId)||{}).name||'routine';
     setRoutines(routines.map(r=> r.id===targetRoutineId ? {...r, days:[...asArray(r.days), cloned]} : r));
     flash('Day copied to '+targetName);
