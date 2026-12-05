@@ -2137,7 +2137,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v114';
+const APP_VERSION = 'v115';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -4716,7 +4716,7 @@ function RoutineEditor({routine, exById, exercises, logs, restDefault, routines,
         </div>
       </div>
       {dayIdx!==null &&
-        <DayEditor day={days[dayIdx]} exById={exById} exercises={exercises} logs={logs} restDefault={restDefault} onCreate={onCreateExercise}
+        <DayEditor day={days[dayIdx]} exById={exById} exercises={exercises} logs={logs} restDefault={restDefault} unit={unit} onCreate={onCreateExercise}
           onClose={()=>setDayIdx(null)} onSave={saveDay} />}
       {comparing &&
         <DayCompareSheet days={days} labelMode={labelMode} exById={exById} unit={unit} onChange={setDays} onSaveRoutine={saveRoutineEdits} canSave={valid} onClose={()=>setComparing(false)} />}
@@ -4886,12 +4886,14 @@ function DayCompareSheet({days, labelMode, exById, unit, onChange, onSaveRoutine
 }
 
 /* edits a single day inside a routine (name + its exercises) */
-function DayEditor({day, exById, exercises, logs, restDefault, onCreate, onClose, onSave}){
+function DayEditor({day, exById, exercises, logs, restDefault, unit, onCreate, onClose, onSave}){
   const [name,setName]=useState(day.name||'');
   const [off,setOff]=useState(!!day.off);
   const [ids,setIds]=useState(()=>asArray(day.exerciseIds));
   const [picking,setPicking]=useState(false);
   const [created,setCreated]=useState([]);
+  const [targets,setTargets]=useState(()=>clone(day.targets||{}));
+  const [expandedId,setExpandedId]=useState(null);
   const localExercises=useMemo(()=>{
     const map={};
     [...asArray(created), ...asArray(exercises)].forEach(ex=>{ if(ex&&ex.id&&!map[ex.id]) map[ex.id]=ex; });
@@ -4911,6 +4913,10 @@ function DayEditor({day, exById, exercises, logs, restDefault, onCreate, onClose
   const stopButton=e=>e.stopPropagation();
   const remove=id=>{ setIds(ids.filter(x=>x!==id)); };
   const delBtnProps=(id)=>({ onClick:(e)=>{ e.stopPropagation(); remove(id); } });
+  const targetSetsFor=(id)=>{ const t=asArray(targets[id]); if(t.length) return t; return Array.from({length:3},()=>({})); };
+  const updTarget=(id,si,f,v)=>{ setTargets(curr=>{ const next={...curr}; const rows=asArray(next[id]).length?next[id].map(s=>({...s})):Array.from({length:3},()=>({})); while(rows.length<=si) rows.push({}); rows[si]={...rows[si],[targetKey(f)]:v}; next[id]=rows; return next; }); };
+  const addTargetSet=(id)=>{ setTargets(curr=>{ const next={...curr}; const rows=asArray(next[id]).length?[...next[id]]:Array.from({length:3},()=>({})); rows.push({}); next[id]=rows; return next; }); };
+  const delTargetSet=(id,si)=>{ setTargets(curr=>{ const next={...curr}; const rows=[...asArray(next[id])]; rows.splice(si,1); if(rows.length) next[id]=rows; else delete next[id]; return next; }); };
   const saveDayEdits=()=>{
     const keep=new Set(ids);
     const rawGroups=day.groups||{};
@@ -4924,10 +4930,14 @@ function DayEditor({day, exById, exercises, logs, restDefault, onCreate, onClose
       const g=rawGroups[id];
       if(keep.has(id) && g && counts[g]>1) groups[id]=g;
     });
-    const targets={};
-    ids.forEach(id=>{ if(day.targets && day.targets[id]) targets[id]=day.targets[id]; });
+    const targetsOut={};
+    Object.keys(targets||{}).forEach(id=>{
+      if(!keep.has(id)) return;
+      const rows=asArray(targets[id]).map(s=>{ const out={}; ['weight','reps','time','dist'].forEach(f=>{ const k=targetKey(f); const v=s&&s[k]; if(v!==undefined&&v!==null&&v!=='') out[k]=v; }); return out; }).filter(s=>Object.keys(s).length);
+      if(rows.length) targetsOut[id]=rows;
+    });
     const sectionsOut={}; orderedIds.forEach(id=>{ const s=sectionOf(sections,id); if(s!=='main') sectionsOut[id]=s; });
-    onSave({...day, off:off||undefined, name:(name.trim()||day.name||'Day'), exerciseIds:orderedIds, groups, targets, sections:sectionsOut});
+    onSave({...day, off:off||undefined, name:(name.trim()||day.name||'Day'), exerciseIds:orderedIds, groups, targets:targetsOut, sections:sectionsOut});
   };
   const handleCreate=(payload)=>{
     const ex=onCreate&&onCreate(payload);
@@ -4969,12 +4979,29 @@ function DayEditor({day, exById, exercises, logs, restDefault, onCreate, onClose
                         <button className="delset" {...delBtnProps(id)}>{I.trash}</button>
                       </div>);
                     return (
-                      <div key={id} className={'ex-row reorder-row'+(dragId===id?' dragging':'')+(holdId===id?' holding':'')} style={{marginBottom:8}} {...rowProps(id)}>
+                      <div key={id}>
+                      <div className={'ex-row tap reorder-row'+(dragId===id?' dragging':'')+(holdId===id?' holding':'')} style={{marginBottom: expandedId===id?4:8}} {...rowProps(id)} onClick={()=>setExpandedId(expandedId===id?null:id)}>
                         <div className="reorder-handle" title="Drag to reorder" aria-hidden="true" {...handleProps(id)}>{I.grip}</div>
                         <Thumb ex={ex} cls="" />
                         <div className="ex-info"><div className="ex-name">{ex.name}</div>
-                          <div className="ex-sub"><span style={{color:EQUIP[ex.eq]?EQUIP[ex.eq].c:'#888'}}>{ex.eq}</span>·<span style={{color:MUSCLE[ex.m]||'#888'}}>{ex.m}</span>{sideOf(ex)&&<span style={{color:'var(--accent)'}}>· {sideLabel(ex)}</span>}</div>{secSel}</div>
+                          <div className="ex-sub"><span style={{color:EQUIP[ex.eq]?EQUIP[ex.eq].c:'#888'}}>{ex.eq}</span>·<span style={{color:MUSCLE[ex.m]||'#888'}}>{ex.m}</span>{sideOf(ex)&&<span style={{color:'var(--accent)'}}>· {sideLabel(ex)}</span>}</div>
+                          {(()=>{ const hasTargets=asArray(targets[id]).some(s=>['weight','reps','time','dist'].some(f=>{ const v=s&&s[targetKey(f)]; return v!==undefined&&v!==null&&v!==''; })); return hasTargets ? <div className="target-line">{targetSummary({sets:asArray(targets[id])}, ex, unit)}</div> : <div className="target-line">Tap to set targets</div>; })()}
+                          {secSel}</div>
                         <button className="delset" {...delBtnProps(id)}>{I.trash}</button>
+                      </div>
+                      {expandedId===id && (()=>{ const fields=TRACK[trackOf(ex)].fields; const rows=targetSetsFor(id); return (
+                        <div className="preview-detail" style={{margin:'0 0 8px 40px'}}>
+                          <div className="target-line" style={{marginBottom:8}}>Targets — what to aim for each set</div>
+                          {rows.map((s,si)=>(
+                            <div key={si} style={{display:'flex',gap:6,alignItems:'center',marginBottom:6}}>
+                              <span style={{fontSize:12,color:'var(--muted)',minWidth:34}}>Set {si+1}</span>
+                              {fields.map(f=>(
+                                <input key={f} type="number" inputMode="decimal" placeholder={fieldLabel(f,unit,ex)} value={s[targetKey(f)]||''} onChange={e=>updTarget(id,si,f,e.target.value)} style={{flex:1,minWidth:0,padding:'8px 9px',borderRadius:9,background:'var(--surface3)',border:'1px solid var(--border)',color:'var(--text)',fontSize:13,fontFamily:'inherit'}} />
+                              ))}
+                              {rows.length>1 && <button className="delset" onClick={()=>delTargetSet(id,si)}>×</button>}
+                            </div>))}
+                          <button className="btn btn-ghost btn-sm" onClick={()=>addTargetSet(id)}>{I.plus}Add set</button>
+                        </div>); })()}
                       </div>);
                   })}
               </div>
