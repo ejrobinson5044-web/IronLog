@@ -1962,11 +1962,11 @@ function MuscleBreakdown({exerciseIds, exById}){
   );
 }
 
-function Spark({data, color}){
+function Spark({data, color, invert}){
   if(data.length < 2) return null;
   const w=300, h=54, pad=4;
   const max=Math.max(...data), min=Math.min(...data); const rng=(max-min)||1;
-  const pts=data.map((v,i)=>{ const x=pad+(i/(data.length-1))*(w-pad*2); const y=h-pad-((v-min)/rng)*(h-pad*2); return [x,y]; });
+  const pts=data.map((v,i)=>{ const x=pad+(i/(data.length-1))*(w-pad*2); const y=invert ? pad+((v-min)/rng)*(h-pad*2) : h-pad-((v-min)/rng)*(h-pad*2); return [x,y]; });
   const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
   const area=d+` L ${pts[pts.length-1][0].toFixed(1)} ${h} L ${pts[0][0].toFixed(1)} ${h} Z`;
   return (
@@ -2137,7 +2137,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v115';
+const APP_VERSION = 'v116';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -4520,7 +4520,7 @@ function ExerciseDetail({ex, unit, rec, onClose, onDelete, onEdit, onVariant}){
             </div>}
           <a className="demo-btn" href={ytUrl} target="_blank" rel="noopener noreferrer">{I.yt}<span>Watch full demo on YouTube</span></a>
           {(tk==='ws'||tk==='r') && <ProgressionTool rec={safeRec} unit={unit} track={tk} />}
-          {sparkData.length>=2 && <div><div className="section-h" style={{margin:'0 0 6px'}}>{mi.label} Progress</div><Spark data={sparkData} color={color} /></div>}
+          {sparkData.length>=2 && <div><div className="section-h" style={{margin:'0 0 6px'}}>{ex.assisted?'Lowest assist':mi.label} Progress</div><Spark data={sparkData} color={color} invert={!!ex.assisted} /></div>}
           <div className="section-h" style={{margin:'8px 0 4px'}}>History</div>
           {sessions.length===0 ?
             <p style={{color:'var(--muted)',fontSize:13.5,padding:'8px 2px'}}>No logged sets yet. Add this to a workout and your sets track here.</p>
