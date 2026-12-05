@@ -619,6 +619,7 @@ const store = (() => {
 })();
 
 const epley = (w, r) => { w=+w; r=+r; if(!w||!r||r<1) return 0; return r===1 ? Math.round(w) : Math.round(w*(1+r/30)); };
+const bodyweightOn=(measurements,date)=>{ const ms=asArray(measurements).filter(m=>m&&+m.weight>0).sort((a,b)=>String(a.date).localeCompare(String(b.date))); let bw=0; ms.forEach(m=>{ if(!date||String(m.date)<=date) bw=+m.weight; }); if(!bw&&ms.length) bw=+ms[0].weight; return bw; };
 
 /* ---- how an exercise is tracked (what fields you log) ---- */
 const TRACK = {
@@ -2137,7 +2138,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v117';
+const APP_VERSION = 'v118';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -2694,15 +2695,24 @@ function App(){
         } else {
           valid.forEach(s=>{ const d=+s.dist; if(d>val){val=d; top= tk==='dt'?`${d} · ${+s.time||0}m`:`${d}`;} vol+=d; });
         }
+        let effVal=0;
+        if(tk==='ws'){
+          const bw=bodyweightOn(measurements, session.date);
+          if(bw>0){
+            if(assisted && minAssist!==undefined) effVal=Math.max(0, bw-minAssist);
+            else if(exObj&&exObj.eq==='Bodyweight'){ valid.forEach(s=>{ const e=epley(bw+(+s.weight||0), +s.reps||0); if(e>effVal) effVal=e; }); }
+          }
+        }
         if(assisted){ if(minAssist!==undefined){ rec.bestAssist = rec.bestAssist===undefined ? minAssist : Math.min(rec.bestAssist, minAssist); rec.best=rec.bestAssist; } }
         else { rec.best=Math.max(rec.best,val); }
+        if(effVal>0){ rec.bestEff=Math.max(rec.bestEff||0, effVal); }
         rec.maxW=Math.max(rec.maxW,mw); rec.bestVol=Math.max(rec.bestVol,vol); rec.count++;
-        rec.sessions.push({date:session.date, top, val, vol, topW:tw, topR:tr, note:en.note||'', machineSettings:en.machineSettings||'', snote:session.note||'',
+        rec.sessions.push({date:session.date, top, val, vol, effVal, topW:tw, topR:tr, note:en.note||'', machineSettings:en.machineSettings||'', snote:session.note||'',
           sets:valid.map(s=>({w:+s.weight||0,r:+s.reps||0,t:+s.time||0,d:+s.dist||0}))});
       });
     });
     return r;
-  },[logs, exById, unit]);
+  },[logs, exById, unit, measurements]);
 
   const syncColor = !sbUrl||!sbKey ? 'var(--muted2)' : (syncStatus&&/error/i.test(syncStatus) ? 'var(--bad)' : (session ? 'var(--good)' : 'var(--warn)'));
   const syncLabel = !sbUrl||!sbKey ? 'Local' : (syncStatus ? (/error/i.test(syncStatus)?'Sync issue':'Syncing') : (session ? 'Synced' : 'Sign in'));
@@ -4506,7 +4516,9 @@ function ExerciseDetail({ex, unit, rec, onClose, onDelete, onEdit, onVariant}){
                 <div style={{display:'flex',gap:16,marginTop:4}}>
                   <div><div style={{fontFamily:'var(--display)',fontSize:22,fontWeight:800,color}}>{safeRec.best||0}{mi.suffix}</div><div style={{fontSize:10.5,color:'var(--muted)',fontWeight:700,textTransform:'uppercase'}}>{mi.label}</div></div>
                   {(tk==='ws'||tk==='wt') && <div><div style={{fontFamily:'var(--display)',fontSize:22,fontWeight:800}}>{safeRec.maxW||0}</div><div style={{fontSize:10.5,color:'var(--muted)',fontWeight:700,textTransform:'uppercase'}}>Heaviest</div></div>}
+                  {safeRec.bestEff>0 && <div><div style={{fontFamily:'var(--display)',fontSize:22,fontWeight:800}}>{safeRec.bestEff}{mi.suffix}</div><div style={{fontSize:10.5,color:'var(--muted)',fontWeight:700,textTransform:'uppercase'}}>Effective</div></div>}
                 </div>}
+              {safeRec&&safeRec.bestEff>0 && <div style={{fontSize:11.5,color:'var(--muted2)',marginTop:6}}>Effective load = your bodyweight {ex.assisted?'minus assist':'plus added weight'}, from your measurements.</div>}
             </div>
           </div>
           <MuscleTiers ex={ex} />

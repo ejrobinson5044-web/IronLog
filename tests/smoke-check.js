@@ -108,6 +108,7 @@ check('compare days swaps and moves exercises', index.includes('function DayComp
 check('day editor sets target weight and reps', index.includes('updTarget') && index.includes('targetSetsFor') && index.includes('Tap to set targets') && index.includes('targetsOut') && index.includes('unit={unit} onCreate={onCreateExercise}'));
 check('assisted progress chart rises as assist falls', index.includes('function Spark({data, color, invert})') && index.includes('invert={!!ex.assisted}') && index.includes('Lowest assist'));
 check('copying a day keeps its sections', index.includes('const copyDayToRoutine') && index.includes('sections:{...(day.sections||{})}'));
+check('effective load uses stored bodyweight', index.includes('bodyweightOn') && index.includes('bestEff') && index.includes('Effective load = your bodyweight'));
 check('records sort persists between visits', index.includes("store.get('recordsSort','az')") && index.includes("store.set('recordsSort',sortMode)"));
 check('targets stay placeholders until actuals are entered', index.includes('goals never auto-log a set') && index.includes('return newEntry(id, planned, day);') && index.includes('placeholder={s[targetKey(f)]') && index.includes('Tap check to accept goal reps and start rest') && !index.includes('en.sets=asArray(en.sets).map(s=>applyTargetDefaults'));
 
