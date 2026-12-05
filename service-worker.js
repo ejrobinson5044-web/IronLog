@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'ironlog-v118';
+const CACHE_VERSION = 'ironlog-v119';
 
 const SHELL = [
   './','./index.html','./index-v2.html','./app-loader.js',
@@ -24,6 +24,7 @@ const SHELL = [
   './app-chunks/app.19.js',
   './app-chunks/app.20.js',
   './app-chunks/app.21.js',
+  './app-chunks/app.22.js',
   './ironlog-patch.js','./manifest.json','./icon-192.png','./icon-512.png','./apple-touch-icon.png','./favicon-32.png'
 ];
 const CDN = [

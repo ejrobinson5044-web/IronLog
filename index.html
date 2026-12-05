@@ -957,6 +957,52 @@ function progressionFor(entry, ex, rec, unit){
     return best>prior ? {tone:'good',label:'Rep PR',detail:'New best: '+best+' reps.'}
       : {tone:'hold',label:'Progress target',detail:'Beat '+Math.max(best,prior)+' reps before adding difficulty.'};
   }
+  if(tk==='wd'){
+    const du=distLabelFor(ex,unit);
+    const prior=(rec&&Number(rec.best))||0;
+    const priorSets=rec&&rec.sessions?rec.sessions.flatMap(s=>asArray(s.sets)):[];
+    const topW=Math.max(...sets.map(s=>+s.weight||0));
+    const topD=Math.max(...sets.filter(s=>(+s.weight||0)===topW).map(s=>+s.dist||0));
+    const bestDAtW=Math.max(0,...priorSets.filter(s=>+s.w===topW).map(s=>+s.d||0));
+    if(topW>prior) return {tone:'good',label:'Weight PR',detail:'New best: '+topW+' '+unit+'. Next time, hold it for '+topD+' '+du+'.'};
+    if(topD>bestDAtW) return {tone:'good',label:'Distance PR',detail:'Farther at '+topW+' '+unit+': '+topD+' '+du+' (was '+bestDAtW+').'};
+    return {tone:'hold',label:'Hold weight',detail:'Stay at '+topW+' '+unit+' until you cover more than '+bestDAtW+' '+du+'.'};
+  }
+  if(tk==='dt'){
+    const du=distLabelFor(ex,unit);
+    const prior=(rec&&Number(rec.best))||0;
+    const priorSets=rec&&rec.sessions?rec.sessions.flatMap(s=>asArray(s.sets)):[];
+    const topD=Math.max(...sets.map(s=>+s.dist||0));
+    const pace=s=>(+s.time||0)>0 ? (+s.dist||0)/(+s.time||0) : 0;
+    const myPace=Math.max(...sets.map(pace));
+    const priorPace=Math.max(0,...priorSets.map(s=>{ const d=+s.d||0, t=+s.t||0; return t>0?d/t:0; }));
+    if(topD>prior) return {tone:'good',label:'Distance PR',detail:'New best: '+topD+' '+du+'.'};
+    if(myPace>priorPace) return {tone:'good',label:'Faster pace',detail:'Best pace '+myPace.toFixed(2)+' '+du+'/min (was '+priorPace.toFixed(2)+').'};
+    return {tone:'hold',label:'Hold distance',detail:'Beat '+Math.max(topD,prior)+' '+du+' or your best pace of '+priorPace.toFixed(2)+' '+du+'/min.'};
+  }
+  if(tk==='d'){
+    const du=distLabelFor(ex,unit);
+    const prior=(rec&&Number(rec.best))||0;
+    const topD=Math.max(...sets.map(s=>+s.dist||0));
+    if(topD>prior) return {tone:'good',label:'Distance PR',detail:'New best: '+topD+' '+du+'.'};
+    return {tone:'hold',label:'Hold distance',detail:'Beat '+Math.max(topD,prior)+' '+du+' to progress.'};
+  }
+  if(tk==='t'||tk==='s'){
+    const prior=(rec&&Number(rec.best))||0;
+    const topT=Math.max(...sets.map(s=>+s.time||0));
+    if(topT>prior) return {tone:'good',label:tk==='s'?'Longer hold':'Time PR',detail:'New best: '+topT+' min.'};
+    return {tone:'hold',label:'Hold time',detail:'Beat '+Math.max(topT,prior)+' min to progress.'};
+  }
+  if(tk==='wt'){
+    const prior=(rec&&Number(rec.best))||0;
+    const priorSets=rec&&rec.sessions?rec.sessions.flatMap(s=>asArray(s.sets)):[];
+    const topW=Math.max(...sets.map(s=>+s.weight||0));
+    const topT=Math.max(...sets.filter(s=>(+s.weight||0)===topW).map(s=>+s.time||0));
+    const bestTAtW=Math.max(0,...priorSets.filter(s=>+s.w===topW).map(s=>+s.t||0));
+    if(topW>prior) return {tone:'good',label:'Weight PR',detail:'New best: '+topW+' '+unit+'.'};
+    if(topT>bestTAtW) return {tone:'good',label:'Longer hold',detail:'Longer at '+topW+' '+unit+': '+topT+' min (was '+bestTAtW+').'};
+    return {tone:'hold',label:'Hold weight',detail:'Stay at '+topW+' '+unit+' until you last longer than '+bestTAtW+' min.'};
+  }
   return {tone:'hold',label:'Logged',detail:'Use this result as the next target.'};
 }
 function workoutSummary(workout, exById, records, unit){
@@ -2138,7 +2184,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v118';
+const APP_VERSION = 'v119';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
