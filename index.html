@@ -1768,6 +1768,28 @@ const SEED = [
   {name:'Full-Body Stretch Flow', eq:'Bodyweight', m:'Full Body', track:'s', cue:'Reach overhead, fold forward, then open the chest \u2014 move slowly through each position.'},
   {name:'Downward Dog', eq:'Bodyweight', m:'Full Body', sec:'Hamstrings', track:'s', cue:'Hips high, heels reaching down, spine long. Hold 30\u201360 sec.'},
   {name:'World\u2019s Greatest Stretch', eq:'Bodyweight', m:'Full Body', sec:'Quads', track:'s', cue:'Deep lunge, twist toward the front leg, reach overhead. Hold 20\u201330 sec each side.'},
+  {name:'Band Pull-Apart', eq:'Band', m:'Rear Delts', track:'r', cue:'Hold a band at shoulder height, pull apart until it touches your chest \u2014 squeeze the shoulder blades.'},
+  {name:'Band Face Pull', eq:'Band', m:'Rear Delts', sec:'Back', track:'r', cue:'Anchor at face height, pull to your forehead with elbows high.'},
+  {name:'Band Row', eq:'Band', m:'Back', track:'r', cue:'Anchor at chest height, row the band to your ribs, elbows tight.'},
+  {name:'Banded Squat', eq:'Band', m:'Quads', track:'r', cue:'Band above the knees, squat and drive the knees out against the band.'},
+  {name:'Banded Glute Bridge', eq:'Band', m:'Glutes', track:'r', cue:'Band above the knees, bridge up and squeeze the glutes at the top.'},
+  {name:'Band Lateral Walk', eq:'Band', m:'Glutes', track:'r', cue:'Band around the ankles, quarter-squat and step sideways \u2014 keep tension.'},
+  {name:'Band Chest Press', eq:'Band', m:'Chest', track:'r', cue:'Band behind your back, press forward like a bench press.'},
+  {name:'Band Shoulder Press', eq:'Band', m:'Front Delts', track:'r', cue:'Stand on the band, press overhead \u2014 keep the core braced.'},
+  {name:'Band Lateral Raise', eq:'Band', m:'Side Delts', track:'r', cue:'Stand on the band, raise out to the sides to shoulder height.'},
+  {name:'Band Biceps Curl', eq:'Band', m:'Biceps', track:'r', cue:'Stand on the band, curl with elbows pinned to your sides.'},
+  {name:'Band Triceps Pushdown', eq:'Band', m:'Triceps', track:'r', cue:'Anchor overhead, push down until the arms are straight \u2014 elbows still.'},
+  {name:'Band Good Morning', eq:'Band', m:'Hamstrings', track:'r', cue:'Band under your feet and across your shoulders, hinge at the hips.'},
+  {name:'Band Pull-Through', eq:'Band', m:'Glutes', track:'r', cue:'Band anchored low behind you, hinge and drive the hips through.'},
+  {name:'Band Deadlift', eq:'Band', m:'Full Body', track:'r', cue:'Stand on the band, hinge and lift \u2014 flat back, hips through.'},
+  {name:'Band Pallof Press', eq:'Band', m:'Core', track:'r', cue:'Anchor at chest height to your side, press straight out and resist the twist.'},
+  {name:'Barbell Rear Delt Row', eq:'Barbell', m:'Rear Delts', cue:'Hinge over, row wide to the chest \u2014 elbows flared.'},
+  {name:'Incline Rear Delt Raise', eq:'Dumbbell', m:'Rear Delts', cue:'Chest on an incline bench, raise the dumbbells out wide.'},
+  {name:'Prone Y Raise', eq:'Bodyweight', m:'Rear Delts', track:'r', cue:'Face down, raise the arms in a Y \u2014 thumbs up.'},
+  {name:'Cable Rear Delt Row', eq:'Cable', m:'Rear Delts', cue:'Low pulley, row wide with flared elbows.'},
+  {name:'Chest-Supported Rear Delt Row', eq:'Dumbbell', m:'Rear Delts', cue:'Chest on the bench, row wide \u2014 no momentum.'},
+  {name:'Smith Machine Rear Delt Row', eq:'Smith Machine', m:'Rear Delts', cue:'Hinge over the bar, row wide to the chest.'},
+  {name:'Kettlebell Rear Delt Row', eq:'Kettlebell', m:'Rear Delts', cue:'One-arm row with a flared elbow \u2014 pull wide.'},
 ].map(e => normalizeExerciseVariant({ id:uid(), media:'', custom:false, track: e.track||'ws', side:e.side||'', ...e }));
 
 /* Merge library updates (new exercises, re-tagged muscles) into a user's saved data.
@@ -2184,7 +2206,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v119';
+const APP_VERSION = 'v120';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));

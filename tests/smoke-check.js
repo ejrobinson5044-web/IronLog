@@ -110,6 +110,7 @@ check('assisted progress chart rises as assist falls', index.includes('function 
 check('copying a day keeps its sections', index.includes('const copyDayToRoutine') && index.includes('sections:{...(day.sections||{})}'));
 check('effective load uses stored bodyweight', index.includes('bodyweightOn') && index.includes('bestEff') && index.includes('Effective load = your bodyweight'));
 check('progression hints cover distance and time tracks', index.includes("if(tk==='wd')") && index.includes("if(tk==='dt')") && index.includes("if(tk==='t'||tk==='s')") && index.includes("if(tk==='wt')") && index.includes('Faster pace') && index.includes('Longer hold'));
+check('band and rear-delt seed exercises', index.includes("eq:'Band'") && index.includes('Band Pull-Apart') && index.includes('Band Pallof Press') && index.includes('Incline Rear Delt Raise') && index.includes("track:'r'"));
 check('records sort persists between visits', index.includes("store.get('recordsSort','az')") && index.includes("store.set('recordsSort',sortMode)"));
 check('targets stay placeholders until actuals are entered', index.includes('goals never auto-log a set') && index.includes('return newEntry(id, planned, day);') && index.includes('placeholder={s[targetKey(f)]') && index.includes('Tap check to accept goal reps and start rest') && !index.includes('en.sets=asArray(en.sets).map(s=>applyTargetDefaults'));
 
