@@ -829,6 +829,68 @@ function cleanActive(active){
   const workout = cleanWorkout(active);
   return workout && workout.entries ? workout : null;
 }
+
+/* ----- sync merge: cloud and device data are UNIONED, never replaced -----
+   A pull must only add what the other side has. On a conflict (same item on
+   both sides) the fuller copy wins; ties keep the local copy. */
+const countDoneSets=(w)=>asArray(w&&w.entries).reduce((n,en)=>n+asArray(en&&en.sets).filter(s=>s&&s.done).length,0);
+const mergeLogs=(local, remote)=>{
+  const out=[]; const byId=new Map(); const byKey=new Map();
+  const keyOf=(w)=>w&&w.date ? w.date+'|'+(w.routineId||'')+'|'+(w.dayId||'') : '';
+  const add=(c)=>{ out.push(c); byId.set(c.id,c); const k=keyOf(c); if(k&&!byKey.has(k)) byKey.set(k,c); };
+  asArray(local).forEach(w=>{ if(!w) return; const c=cleanWorkout(w); if(c) add(c); });
+  asArray(remote).forEach(w=>{
+    if(!w) return; const c=cleanWorkout(w); if(!c) return;
+    const k=keyOf(c);
+    const existing=byId.get(c.id)||(k?byKey.get(k):null);
+    if(!existing){ add(c); return; }
+    const eDone=countDoneSets(existing), cDone=countDoneSets(c);
+    if(cDone>eDone || (cDone===eDone && asArray(c.entries).length>asArray(existing.entries).length)){
+      const i=out.indexOf(existing); if(i>=0) out[i]=c;
+      byId.set(c.id,c); if(k) byKey.set(k,c);
+    }
+  });
+  return out.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+};
+const mergeRoutines=(local, remote)=>{
+  const out=[]; const byId=new Map();
+  const exCount=(r)=>asArray(r&&r.days).reduce((n,d)=>n+asArray(d&&d.exerciseIds).length,0);
+  asArray(local).forEach(r=>{ if(r&&r.id){ out.push(r); byId.set(String(r.id),r); } });
+  asArray(remote).forEach(r=>{
+    if(!r||!r.id) return; const id=String(r.id); const ex=byId.get(id);
+    if(!ex){ out.push(r); byId.set(id,r); return; }
+    const eDays=asArray(ex.days).length, rDays=asArray(r.days).length;
+    if(rDays>eDays || (rDays===eDays && exCount(r)>exCount(ex))){ const i=out.indexOf(ex); if(i>=0) out[i]=r; byId.set(id,r); }
+  });
+  return out;
+};
+const mergeExercises=(local, remote)=>{
+  const out=[]; const byId=new Map();
+  asArray(local).forEach(e=>{ if(e&&e.id){ out.push(e); byId.set(String(e.id),e); } });
+  asArray(remote).forEach(e=>{ if(!e||!e.id) return; if(!byId.has(String(e.id))){ out.push(e); byId.set(String(e.id),e); } });
+  return out;
+};
+const mergeMeasurements=(local, remote)=>{
+  const out=[]; const byId=new Map();
+  const filled=(m)=>Object.keys(m||{}).filter(k=>k!=='id'&&k!=='date'&&m[k]!==''&&m[k]!=null).length;
+  asArray(local).forEach(m=>{ if(m&&m.id){ out.push(m); byId.set(String(m.id),m); } });
+  asArray(remote).forEach(m=>{
+    if(!m||!m.id) return; const id=String(m.id); const ex=byId.get(id);
+    if(!ex){ out.push(m); byId.set(id,m); return; }
+    if(filled(m)>filled(ex)){ const i=out.indexOf(ex); if(i>=0) out[i]=m; byId.set(id,m); }
+  });
+  return out;
+};
+const mergeSyncData=(local, remote)=>{
+  const r=remote||{};
+  return {
+    exercises: mergeExercises(local.exercises, r.exercises),
+    routines: mergeRoutines(local.routines, r.routines),
+    logs: mergeLogs(local.logs, r.logs),
+    measurements: mergeMeasurements(local.measurements, r.measurements),
+    active: local.active || r.active || null,
+  };
+};
 const clone = o => JSON.parse(JSON.stringify(o));
 
 const EQUIP = {Barbell:{c:'#7aa2ff'},Dumbbell:{c:'#9d7bff'},'EZ Bar':{c:'#d8b4fe'},'Smith Machine':{c:'#4f8ef7'},Cable:{c:'#ff9f45'},Machine:{c:'#5ddca5'},
@@ -2206,7 +2268,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v120';
+const APP_VERSION = 'v121';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -2246,6 +2308,7 @@ function App(){
   const clientRef = useRef(null);
   const applyingRemote = useRef(false);
   const loadedRef = useRef(false);
+  const cloudLogCountRef = useRef(0);
 
   useEffect(()=>store.set('unit',unit),[unit]);
   useEffect(()=>store.set('restDefault',restDefault),[restDefault]);
@@ -2312,37 +2375,61 @@ function App(){
     const { data, error } = await c.from('ironlog_data').select('data,updated_at').eq('user_id',user.id).maybeSingle();
     if(error) throw error; return data;
   };
-  const doPush = async ()=>{
+  const doPush = async (opts)=>{
     const c=clientRef.current; if(!c) return;
     const { data:{ user } } = await c.auth.getUser(); if(!user) return;
-    const { error } = await c.from('ironlog_data').upsert({ user_id:user.id, data:payload(), updated_at:new Date().toISOString() });
+    const data=(opts&&opts.data)||payload();
+    if(!opts || !opts.force){
+      if(asArray(data.logs).length < cloudLogCountRef.current){ throw new Error('Sync paused — this device has fewer logged days than the cloud. Tap Sync now to push anyway.'); }
+    }
+    const { error } = await c.from('ironlog_data').upsert({ user_id:user.id, data, updated_at:new Date().toISOString() });
     if(error) throw error;
+    cloudLogCountRef.current = asArray(data.logs).length;
     setLastSync(Date.now());
   };
 
-  // on login -> pull (or seed cloud)
+  const applyMerged=(merged, row)=>{
+    applyingRemote.current=true;
+    setExercises(migrateExercises(merged.exercises));
+    setRoutines(migrateRoutines(merged.routines));
+    setLogs(cleanLogs(merged.logs));
+    setMeasurements(cleanMeasurements(merged.measurements));
+    setActive(cleanActive(merged.active));
+    if(row && row.data){
+      if(row.data.unit) setUnit(row.data.unit);
+      if(row.data.restDefault) setRestDefault(row.data.restDefault);
+    }
+    setTimeout(()=>{ applyingRemote.current=false; },150);
+  };
+
+  // pull the cloud copy and MERGE it with this device — never replace local data
+  const pullAndMerge = async ()=>{
+    const row = await doPull();
+    if(!row || !row.data) return null;
+    const hasData = row.data.logs || row.data.routines || row.data.exercises || row.data.measurements;
+    if(!hasData) return 'empty';
+    const localData={exercises, routines, logs, measurements, active};
+    try{ store.set('ironlog_pre_sync_backup',{at:Date.now(), data:payload()}); }catch(e){}
+    const merged=mergeSyncData(localData, row.data);
+    applyMerged(merged, row);
+    cloudLogCountRef.current = asArray(row.data.logs).length;
+    setLastSync(Date.now());
+    return {v:2, exercises:merged.exercises, routines:merged.routines, logs:merged.logs, measurements:merged.measurements, unit:(row.data.unit||unit), restDefault:(row.data.restDefault||restDefault)};
+  };
+
+  // on login -> pull and merge (or seed cloud)
   useEffect(()=>{
     if(session && clientRef.current && !loadedRef.current){
       loadedRef.current=true;
       (async()=>{
         try{
           setSyncStatus('Syncing…');
-          const row = await doPull();
-          if(row && row.data && (row.data.logs||row.data.routines)){
-            applyingRemote.current=true;
-            setExercises(migrateExercises(row.data.exercises));
-            setRoutines(migrateRoutines(row.data.routines||[]));
-            setLogs(cleanLogs(row.data.logs||[]));
-            setMeasurements(cleanMeasurements(row.data.measurements||[]));
-            if(Object.prototype.hasOwnProperty.call(row.data,'active')) setActive(cleanActive(row.data.active));
-            if(row.data.unit) setUnit(row.data.unit);
-            if(row.data.restDefault) setRestDefault(row.data.restDefault);
-            setTimeout(()=>{ applyingRemote.current=false; },150);
-            setLastSync(Date.now());
-            setSyncStatus(''); flash('Synced from cloud ☁');
-          } else {
-            await doPush();
+          const res = await pullAndMerge();
+          if(res==='empty' || res===null){
+            await doPush({force:true});
             setSyncStatus(''); flash('Cloud backup created ☁');
+          } else {
+            setSyncStatus(''); flash('Synced from cloud ☁');
           }
         }catch(e){ setSyncStatus('Sync error: '+(e.message||e)); }
       })();
@@ -2885,8 +2972,10 @@ function App(){
           clientRef={clientRef}
           onConnect={(u,k)=>{ store.set('sb_url',u); store.set('sb_key',k); setSbUrl(u); setSbKey(k); setSyncStatus('Connected. Now sign in or create an account.'); }}
           onDisconnect={()=>{ store.set('sb_url',''); store.set('sb_key',''); setSbUrl(''); setSbKey(''); setSession(null); }}
-          onSyncNow={async()=>{ try{ setSyncStatus('Syncing…'); await doPush(); setSyncStatus('Synced ✓'); flash('Synced ☁'); }catch(e){ setSyncStatus('Sync error: '+(e.message||e)); } }}
-          onResetData={()=>{ setExercises(SEED); setRoutines([]); setLogs([]); setMeasurements([]); setActive(null); flash('Local data reset'); }} />}
+          onSyncNow={async()=>{ try{ setSyncStatus('Syncing…'); const mergedPayload = await pullAndMerge(); await doPush({force:true, data:mergedPayload||undefined}); setSyncStatus('Synced ✓'); flash('Synced ☁'); }catch(e){ setSyncStatus('Sync error: '+(e.message||e)); } }}
+          onResetData={()=>{ cloudLogCountRef.current=0; setExercises(SEED); setRoutines([]); setLogs([]); setMeasurements([]); setActive(null); flash('Local data reset'); }}
+          preSyncBackup={store.get('ironlog_pre_sync_backup', null)}
+          onRestoreBackup={()=>{ const snap=store.get('ironlog_pre_sync_backup', null); if(!snap||!snap.data) return; const d=snap.data; setExercises(migrateExercises(d.exercises)); setRoutines(migrateRoutines(d.routines||[])); setLogs(cleanLogs(d.logs||[])); setMeasurements(cleanMeasurements(d.measurements||[])); if(d.unit) setUnit(d.unit); if(d.restDefault) setRestDefault(d.restDefault); flash('Pre-sync backup restored'); }} />}
 
       {toast && <div className="toast">{I.check}{toast}</div>}
       {updateReady && <div className="update-banner"><span>Update ready</span><button onClick={applyUpdate}>Reload</button></div>}
@@ -5168,7 +5257,7 @@ function ExercisePicker({exercises, preselected, onClose, onConfirm, onCreate, p
 function SettingsSheet({onClose, unit, setUnit, restDefault, setRestDefault,
   notifyRest, notificationPermission, onEnableRestNotifications, onDisableRestNotifications,
   sbUrl, sbKey, session, syncStatus, setSyncStatus, lastSync, clientRef,
-  onConnect, onDisconnect, onSyncNow, onResetData}){
+  onConnect, onDisconnect, onSyncNow, onResetData, preSyncBackup, onRestoreBackup}){
   const configured = !!(sbUrl && sbKey);
   const [url,setUrl]=useState(sbUrl); const [key,setKey]=useState(sbKey);
   const [email,setEmail]=useState(''); const [pw,setPw]=useState('');
@@ -5274,6 +5363,7 @@ create policy "own row update" on ironlog_data for update using (auth.uid() = us
               <button className={unit==='kg'?'on':''} onClick={()=>setUnit('kg')}>Kilograms (kg)</button>
             </div>
             <button className="btn btn-danger btn-sm" onClick={()=>{ if(confirm('Reset all local data? This clears your routines and logged history on this device. If you\u2019re signed in to cloud sync, this also overwrites your cloud copy on next sync.')) onResetData(); }}>{I.trash}Reset all data</button>
+            {preSyncBackup && preSyncBackup.data && <button className="btn btn-ghost btn-sm" style={{marginTop:8}} onClick={()=>{ if(confirm('Restore the backup saved before the last sync? This replaces the data on this device with that backup.')) onRestoreBackup(); }}>{I.refresh}Restore pre-sync backup ({new Date(preSyncBackup.at).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})})</button>}
           </div>
 
           <div className="attrib">IronLog · data stored locally + optional Supabase sync · exercise media: free-exercise-db (CC0)</div>
