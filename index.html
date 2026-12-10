@@ -2268,7 +2268,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v122';
+const APP_VERSION = 'v123';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -4904,7 +4904,7 @@ function RoutineEditor({routine, exById, exercises, logs, restDefault, routines,
         <DayEditor day={days[dayIdx]} exById={exById} exercises={exercises} logs={logs} restDefault={restDefault} unit={unit} onCreate={onCreateExercise}
           onClose={()=>setDayIdx(null)} onSave={saveDay} />}
       {comparing &&
-        <DayCompareSheet days={days} labelMode={labelMode} exById={exById} unit={unit} onChange={setDays} onSaveRoutine={saveRoutineEdits} canSave={valid} onClose={()=>setComparing(false)} />}
+        <DayCompareSheet days={days} labelMode={labelMode} exById={exById} unit={unit} onChange={setDays} onSaveRoutine={saveRoutineEdits} canSave={valid} onClose={()=>setComparing(false)} exercises={exercises} onCreateExercise={onCreateExercise} />}
       {copyFor!==null && days[copyFor] &&
         <div className="overlay" onClick={e=>{if(e.target===e.currentTarget) setCopyFor(null);}}>
           <div className="sheet" onClick={e=>e.stopPropagation()} style={{maxHeight:'72vh'}}>
@@ -4962,7 +4962,7 @@ function RoutineEditor({routine, exById, exercises, logs, restDefault, routines,
 /* compare two days of a routine side by side and swap or move exercises
    between them. Edits apply to the routine editor's draft; the routine
    itself is saved with the editor's Save button. */
-function CompareColumn({pos, day, exById, unit, sel, onTap, onReorder, daySelect, canRemove, onRemoveColumn}){
+function CompareColumn({pos, day, exById, unit, sel, onTap, onReorder, onAddExercise, daySelect, canRemove, onRemoveColumn}){
   const ids=asArray(day&&day.exerciseIds);
   const {dragId, holdId, handleProps, rowProps}=useDragReorder({ids, onMove:(from,to)=>onReorder(pos,from,to)});
   return (
@@ -4987,13 +4987,15 @@ function CompareColumn({pos, day, exById, unit, sel, onTap, onReorder, daySelect
             </div>
           </div>);
       })}
+      <button className="btn btn-ghost btn-sm" style={{marginTop:2}} onClick={onAddExercise}>{I.plus}Add exercise</button>
     </div>);
 }
 
-function DayCompareSheet({days, labelMode, exById, unit, onChange, onSaveRoutine, canSave, onClose}){
-  const [cols,setCols]=useState([0, Math.min(1, days.length-1)]);
+function DayCompareSheet({days, labelMode, exById, unit, onChange, onSaveRoutine, canSave, onClose, exercises, onCreateExercise}){
+  const [cols,setCols]=useState(()=>days.slice(0,3).map((_,i)=>i));
   const [sel,setSel]=useState(null);
   const [note,setNote]=useState('');
+  const [addingTo,setAddingTo]=useState(null);
   const dayAt=(pos)=>days[cols[pos]];
   const label=(d)=>{ if(!d) return 'Day'; const code=dayCode(d, days, labelMode); const nm=(d.name||'').trim(); return (nm && nm!=='Day') ? code+' · '+nm : code; };
   const pickDay=(pos,i)=>{
@@ -5036,6 +5038,12 @@ function DayCompareSheet({days, labelMode, exById, unit, onChange, onSaveRoutine
     const next=[...days]; next[cols[sel.col]]=deleteDayExercise(day, sel.id); onChange(next);
     setSel(null); setNote('');
   };
+  const addExercisesTo=(pos, selIds)=>{
+    const day=dayAt(pos);
+    const next=[...days];
+    next[cols[pos]]={...day, exerciseIds:[...new Set([...asArray(day.exerciseIds), ...asArray(selIds)])]};
+    onChange(next); setAddingTo(null);
+  };
   const addColumn=()=>{
     if(cols.length>=3) return;
     const used=new Set(cols);
@@ -5059,9 +5067,9 @@ function DayCompareSheet({days, labelMode, exById, unit, onChange, onSaveRoutine
         <div className="sheet-grip"></div>
         <div className="sheet-head"><h2>Compare days</h2><div style={{display:'flex',alignItems:'center',gap:8}}><button className="rc-edit" disabled={!canSave} style={{opacity:canSave?1:.45}} onClick={()=>{ if(onSaveRoutine) onSaveRoutine(); }}>{I.check}Save</button><button className="rc-edit" onClick={onClose}>Done</button><button className="x-btn" onClick={onClose}>{I.x}</button></div></div>
         <div className="sheet-body">
-          <div style={{fontSize:12.5,color:'var(--muted2)',lineHeight:1.5,marginBottom:12}}>Line up two or three days and compare them. Tap an exercise, then tap one on another day to swap them — or move or delete it with the buttons below. Drag the grip to reorder a day. Targets and machine setups travel with the exercise; superset groups stay with the day. Save routine commits everything right here.</div>
+          <div style={{fontSize:12.5,color:'var(--muted2)',lineHeight:1.5,marginBottom:12}}>Line up two or three days and compare them. Tap an exercise, then tap one on another day to swap them — or move or delete it with the buttons below. Drag the grip to reorder a day, or add exercises with the button under each day. Targets and machine setups travel with the exercise; superset groups stay with the day. Save routine commits everything right here.</div>
           <div style={{display:'flex',gap:8,alignItems:'flex-start'}}>
-            {cols.map((_,pos)=>(<CompareColumn key={cols[pos]} pos={pos} day={dayAt(pos)} exById={exById} unit={unit} sel={sel} onTap={tap} onReorder={reorderInDay} daySelect={daySelect(pos)} canRemove={cols.length>2} onRemoveColumn={()=>removeColumn(pos)} />))}
+            {cols.map((_,pos)=>(<CompareColumn key={cols[pos]} pos={pos} day={dayAt(pos)} exById={exById} unit={unit} sel={sel} onTap={tap} onReorder={reorderInDay} onAddExercise={()=>setAddingTo(pos)} daySelect={daySelect(pos)} canRemove={cols.length>2} onRemoveColumn={()=>removeColumn(pos)} />))}
           </div>
           {cols.length<3 && days.length>cols.length &&
             <button className="btn btn-ghost btn-sm" style={{marginTop:10}} onClick={addColumn}>{I.plus}Add a day to compare</button>}
@@ -5080,6 +5088,8 @@ function DayCompareSheet({days, labelMode, exById, unit, onChange, onSaveRoutine
           <div style={{height:'calc(24px + env(safe-area-inset-bottom))'}} aria-hidden="true"></div>
         </div>
       </div>
+      {addingTo!==null && dayAt(addingTo) &&
+        <ExercisePicker exercises={exercises} preselected={asArray(dayAt(addingTo).exerciseIds)} onClose={()=>setAddingTo(null)} onCreate={onCreateExercise} onConfirm={(selIds)=>addExercisesTo(addingTo, selIds)} />}
     </div>
   );
 }
