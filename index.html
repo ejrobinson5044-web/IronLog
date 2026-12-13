@@ -2268,7 +2268,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v124';
+const APP_VERSION = 'v125';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -4791,6 +4791,18 @@ const daySlotIndex=(day,days)=>{ const keys=[]; asArray(days).forEach(d=>{ const
 const dayVariant=(day,days)=>{ const key=slotKeyOf(day); const mates=asArray(days).filter(d=>slotKeyOf(d)===key); let idx=mates.indexOf(day); if(idx<0) idx=mates.findIndex(d=>d&&day&&d.id===day.id); return {index:Math.max(0,idx), size:mates.length}; };
 const dayCode=(day,days,mode)=>{ if(day&&day.off) return 'Off'; const base=posLabel(daySlotIndex(day,days),mode); const v=dayVariant(day,days); return v.size>1 ? base+variantLetter(v.index) : base; };
 const dayLabel=(day,days,mode)=> (day&&day.name) ? (dayCode(day,days,mode)+' · '+day.name) : dayCode(day,days,mode);
+/* compare-sheet columns for a chosen first day: the day itself, then its
+   slot-mates (the other A/B/C variants of that day) in variant order,
+   then the next days in routine order to fill up to 3 columns */
+function compareColsFor(days, firstIdx){
+  const list=asArray(days);
+  if(!list.length) return [];
+  const first=list[firstIdx] ? firstIdx : 0;
+  const key=slotKeyOf(list[first]);
+  const mates=list.map((d,i)=>i).filter(i=>i!==first && slotKeyOf(list[i])===key);
+  const fill=list.map((d,i)=>i).filter(i=>i!==first && !mates.includes(i));
+  return [first, ...mates, ...fill].slice(0, Math.min(3, list.length));
+}
 const SECTION_DEFS=[['warmup','Warm-up / Prep'],['main','Workout'],['cooldown','Cooldown / Post']];
 const SECTION_LABEL={warmup:'Warm-up / Prep',main:'Workout',cooldown:'Cooldown / Post'};
 const SECTION_RANK={warmup:0,main:1,cooldown:2};
@@ -5002,7 +5014,7 @@ function CompareColumn({pos, day, exById, unit, sel, onTap, onReorder, onAddExer
 }
 
 function DayCompareSheet({days, labelMode, exById, unit, onChange, onSaveRoutine, canSave, onClose, exercises, onCreateExercise}){
-  const [cols,setCols]=useState(()=>days.slice(0,3).map((_,i)=>i));
+  const [cols,setCols]=useState(()=>compareColsFor(days, 0));
   const [sel,setSel]=useState(null);
   const [note,setNote]=useState('');
   const [addingTo,setAddingTo]=useState(null);
@@ -5010,6 +5022,9 @@ function DayCompareSheet({days, labelMode, exById, unit, onChange, onSaveRoutine
   const label=(d)=>{ if(!d) return 'Day'; const code=dayCode(d, days, labelMode); const nm=(d.name||'').trim(); return (nm && nm!=='Day') ? code+' · '+nm : code; };
   const pickDay=(pos,i)=>{
     setSel(null); setNote('');
+    // picking the first column re-fills the other columns with that
+    // day's variants; picking any other column swaps columns as before
+    if(pos===0){ setCols(compareColsFor(days, i)); return; }
     setCols(curr=>{
       const next=[...curr];
       const otherPos=next.findIndex((v,j)=>j!==pos&&v===i);
@@ -5077,7 +5092,7 @@ function DayCompareSheet({days, labelMode, exById, unit, onChange, onSaveRoutine
         <div className="sheet-grip"></div>
         <div className="sheet-head"><h2>Compare days</h2><div style={{display:'flex',alignItems:'center',gap:8}}><button className="rc-edit" disabled={!canSave} style={{opacity:canSave?1:.45}} onClick={()=>{ if(onSaveRoutine) onSaveRoutine(); }}>{I.check}Save</button><button className="rc-edit" onClick={onClose}>Done</button><button className="x-btn" onClick={onClose}>{I.x}</button></div></div>
         <div className="sheet-body">
-          <div style={{fontSize:12.5,color:'var(--muted2)',lineHeight:1.5,marginBottom:12}}>Line up two or three days and compare them. Tap an exercise, then tap one on another day to swap them — or move or delete it with the buttons below. Drag the grip to reorder a day, or add exercises with the button under each day. Targets and machine setups travel with the exercise; superset groups stay with the day. Save routine commits everything right here.</div>
+          <div style={{fontSize:12.5,color:'var(--muted2)',lineHeight:1.5,marginBottom:12}}>Line up two or three days and compare them. Pick a day in the first column and its other variants fill in beside it — change any column's day if you want a different lineup. Tap an exercise, then tap one on another day to swap them — or move or delete it with the buttons below. Drag the grip to reorder a day, or add exercises with the button under each day. Targets and machine setups travel with the exercise; superset groups stay with the day. Save routine commits everything right here.</div>
           <div style={{display:'flex',gap:8,alignItems:'flex-start'}}>
             {cols.map((_,pos)=>(<CompareColumn key={cols[pos]} pos={pos} day={dayAt(pos)} exById={exById} unit={unit} sel={sel} onTap={tap} onReorder={reorderInDay} onAddExercise={()=>setAddingTo(pos)} daySelect={daySelect(pos)} canRemove={cols.length>2} onRemoveColumn={()=>removeColumn(pos)} />))}
           </div>
