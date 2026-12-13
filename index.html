@@ -2268,7 +2268,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v123';
+const APP_VERSION = 'v124';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -3799,6 +3799,16 @@ function rankAlternates(cur, exercises){
 function SwapSheet({current, exercises, onClose, onSwap, onCreate}){
   const [q,setQ]=useState('');
   const [creating,setCreating]=useState(false);
+  const [pendingSwap,setPendingSwap]=useState(null);
+  // A just-created exercise isn't in `exercises` — and so not in the
+  // parents' exById — until App re-renders. Swapping in the same tick as
+  // creation hits stale-lookup guards downstream (swapActiveEntry bails
+  // on !exById[newId]) and silently does nothing, leaving the exercise
+  // created but never swapped in. Wait until the new exercise shows up
+  // in the list, then swap.
+  useEffect(()=>{
+    if(pendingSwap && asArray(exercises).some(e=>e&&e.id===pendingSwap)){ onSwap(pendingSwap); setPendingSwap(null); }
+  },[exercises, pendingSwap, onSwap]);
   const ranked=useMemo(()=>rankAlternates(current, exercises),[current, exercises]);
   const ql=q.trim().toLowerCase();
   const list = ql
@@ -3833,7 +3843,7 @@ function SwapSheet({current, exercises, onClose, onSwap, onCreate}){
         </div>
       </div>
     </div>
-    {creating && onCreate && <NewExerciseSheet initialName={q.trim()} onClose={()=>setCreating(false)} onSave={(p)=>{ const ex=onCreate(p); setCreating(false); if(ex&&ex.id) onSwap(ex.id); }} />}
+    {creating && onCreate && <NewExerciseSheet initialName={q.trim()} onClose={()=>setCreating(false)} onSave={(p)=>{ const ex=onCreate(p); setCreating(false); if(ex&&ex.id) setPendingSwap(ex.id); }} />}
     </>
   );
 }
