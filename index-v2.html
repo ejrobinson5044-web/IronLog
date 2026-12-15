@@ -581,6 +581,32 @@
   .meas-in{display:flex;align-items:center;background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:0 10px}
   .meas-in input{flex:1;min-width:0;background:transparent;border:none;padding:9px 0;color:var(--text);font-size:14px;outline:none;font-family:var(--display);font-weight:700}
   .meas-in span{font-size:10.5px;color:var(--muted2);margin-left:4px}
+
+  /* desktop: fill the window instead of a phone-width column */
+  @media (min-width: 900px){
+    body{font-size:16px}
+    input,select,textarea{font-size:16px}
+    .app{max-width:1180px;border-left:none;border-right:none;box-shadow:none}
+    .topbar{padding-left:28px;padding-right:28px}
+    .scroll{padding:8px 28px calc(var(--bottom-safe) + 96px)}
+    .nav{padding-left:max(8px, calc((100% - 640px)/2));padding-right:max(8px, calc((100% - 640px)/2))}
+    .overlay{align-items:center;padding:24px}
+    .sheet{max-width:920px;border-radius:var(--radius-lg);border-bottom:1px solid var(--border);max-height:calc(100vh - 48px);animation:fade .2s}
+    .sheet-grip{display:none}
+    .filter-scroll{flex-wrap:wrap;overflow-x:visible;margin:0 -28px}
+    .day-list{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .day-list>*:only-child{grid-column:1/-1}
+    .lib-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .lib-grid .ex-row{margin-bottom:0;height:100%}
+    .rec-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .rec-grid .rec-row{margin-bottom:0;height:100%}
+    .train-view{max-width:880px;margin:0 auto}
+  }
+  @media (min-width: 1500px){
+    .app{max-width:1320px}
+    .lib-grid{grid-template-columns:repeat(3,1fr)}
+    .rec-grid{grid-template-columns:repeat(3,1fr)}
+  }
 </style>
 <style id="ironlog-fixed-bottom-patch">
 :root{--fixed-action-left:max(12px, calc((100vw - 480px)/2 + 12px));--fixed-action-right:max(12px, calc((100vw - 480px)/2 + 12px));--fixed-action-bottom:calc(82px + env(safe-area-inset-bottom));}

@@ -586,6 +586,32 @@
   .meas-in{display:flex;align-items:center;background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:0 10px}
   .meas-in input{flex:1;min-width:0;background:transparent;border:none;padding:9px 0;color:var(--text);font-size:14px;outline:none;font-family:var(--display);font-weight:700}
   .meas-in span{font-size:10.5px;color:var(--muted2);margin-left:4px}
+
+  /* desktop: fill the window instead of a phone-width column */
+  @media (min-width: 900px){
+    body{font-size:16px}
+    input,select,textarea{font-size:16px}
+    .app{max-width:1180px;border-left:none;border-right:none;box-shadow:none}
+    .topbar{padding-left:28px;padding-right:28px}
+    .scroll{padding:8px 28px calc(var(--bottom-safe) + 96px)}
+    .nav{padding-left:max(8px, calc((100% - 640px)/2));padding-right:max(8px, calc((100% - 640px)/2))}
+    .overlay{align-items:center;padding:24px}
+    .sheet{max-width:920px;border-radius:var(--radius-lg);border-bottom:1px solid var(--border);max-height:calc(100vh - 48px);animation:fade .2s}
+    .sheet-grip{display:none}
+    .filter-scroll{flex-wrap:wrap;overflow-x:visible;margin:0 -28px}
+    .day-list{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .day-list>*:only-child{grid-column:1/-1}
+    .lib-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .lib-grid .ex-row{margin-bottom:0;height:100%}
+    .rec-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .rec-grid .rec-row{margin-bottom:0;height:100%}
+    .train-view{max-width:880px;margin:0 auto}
+  }
+  @media (min-width: 1500px){
+    .app{max-width:1320px}
+    .lib-grid{grid-template-columns:repeat(3,1fr)}
+    .rec-grid{grid-template-columns:repeat(3,1fr)}
+  }
 </style>
 </head>
 <body>
@@ -2268,7 +2294,7 @@ function ImportSheet({exercises, onCreate, onImport, onClose}){
     </div>
   );
 }
-const APP_VERSION = 'v125';
+const APP_VERSION = 'v126';
 function App(){
   const [tab, setTab] = useState(()=>cleanActive(store.get('active', null)) ? 'train' : 'today');
   const [unit, setUnit] = useState(()=>store.get('unit','lb'));
@@ -3696,13 +3722,13 @@ function LibraryView({exercises, onOpen, onNew}){
           <p>No exercise matches that. Want to create it as a custom exercise?</p>
           <div style={{marginTop:20}}><button className="btn btn-accent" onClick={onNew}>{I.plus}Create exercise</button></div></div>
         :
-        filtered.map(e=>
+        <div className="lib-grid">{filtered.map(e=>
           <div key={e.id} className="ex-row tap" onClick={()=>onOpen(e)}>
             <Thumb ex={e} />
             <div className="ex-info"><div className="ex-name">{e.name}</div>
               <div className="ex-sub"><span style={{color:EQUIP[e.eq]?EQUIP[e.eq].c:'#888'}}>{e.eq}</span>·<span style={{color:MUSCLE[e.m]||'#888'}}>{e.m}</span>{sideOf(e)&&<span style={{color:'var(--accent)'}}>· {sideLabel(e)}</span>}{e.custom&&<span style={{color:'var(--muted2)'}}>· custom</span>}</div></div>
             <span className="chevron">{I.chevron}</span>
-          </div>)}
+          </div>)}</div>}
       <div className="attrib">Exercise demos from free-exercise-db (CC0 / public domain).</div>
       <div className="divider-note">{store.ok ? 'Data saved on this device. Turn on Cloud sync (gear icon) to carry it across phone + laptop.' : '⚠ Storage is blocked in this preview, so nothing persists here. Download the file or host it on GitHub Pages and saving works fully.'}</div>
     </div>
@@ -4247,7 +4273,7 @@ function TrainView({active, exById, unit, restDefault, records, logs, setActive,
   const removeCurrentLabel=currentExercise?('Remove '+currentExercise.name+' from workout'):'Remove this exercise from workout';
 
   return (
-    <div>
+    <div className="train-view">
       <div className="workout-bar">
         <div className="workout-bar-main"><div className="wb-lbl">{active.name}</div><div className="wb-time">{fmt(elapsed)}</div></div>
         <div className="workout-bar-actions">
@@ -4567,7 +4593,7 @@ function RecordsView({records, exById, logs, unit, onOpen, onOpenCalendar}){
         <div className="empty"><div className="ic">{I.trophy}</div><h3>No records yet</h3>
           <p>Log a workout and your estimated 1RMs, heaviest sets, and volume PRs show up here automatically.</p></div>
         :
-        sorted.map(id=>{ const ex=exById[id]; if(!ex) return null; const rec=records[id]; const mi=ex.assisted ? {label:'Lowest assist', suffix:' '+unit} : metricInfo(rec.track,unit,ex);
+        <div className="rec-grid">{sorted.map(id=>{ const ex=exById[id]; if(!ex) return null; const rec=records[id]; const mi=ex.assisted ? {label:'Lowest assist', suffix:' '+unit} : metricInfo(rec.track,unit,ex);
           return (
             <div key={id} className="rec-row tap" onClick={()=>onOpen(ex)}>
               <Thumb ex={ex} />
@@ -4575,7 +4601,7 @@ function RecordsView({records, exById, logs, unit, onOpen, onOpenCalendar}){
                 <div className="ex-sub">{rec.count} session{rec.count!==1?'s':''}{(rec.track==='ws'||rec.track==='wt') && !ex.assisted?<span> · heaviest <b>{rec.maxW}{unit}</b></span>:''}</div></div>
               <div className="rec-1rm"><div className="n">{rec.best}</div><div className="u">{mi.label}{mi.suffix?' ('+mi.suffix.trim()+')':''}</div></div>
             </div>
-          ); })}
+          ); })}</div>}
     </div>
   );
 }
